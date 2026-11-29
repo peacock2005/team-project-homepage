@@ -384,7 +384,7 @@ header h1 {
   color: var(--text-muted);
 }
 
-.online-groups form {
+.online-groups form:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -422,7 +422,7 @@ header h1 {
   outline-offset: 2px;
 }
 
-.online-groups .online-groups_preferences {
+.online-groups .online-groups_preferences:not([hidden]) {
   display: grid;
   justify-items: start;
 }

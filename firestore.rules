@@ -53,6 +53,7 @@ service cloud.firestore {
 
         allow create, update: if request.auth != null
           && request.auth.uid == uid
+          && !exists(/databases/$(database)/documents/rooms/$(code)/meta/result)
           && (exists(/databases/$(database)/documents/rooms/$(code)/members/$(uid))
             || get(/databases/$(database)/documents/rooms/$(code)).data.hostUid == uid)
           && request.resource.data.keys().hasOnly(['avoidedTriggers', 'genres'])

@@ -53,3 +53,16 @@ export async function loadRoomPreferences(code) {
     const preferences = doc(getFirestore(app), "rooms", code, "preferences", user.uid);
     return (await getDocFromServer(preferences)).data();
 }
+
+export async function loadRoomResult(code, signal) {
+    const { user } = await getGuestSession();
+    const params = new URLSearchParams({ code });
+    const response = await fetch(`/api/group-results?${params}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+        signal,
+    });
+    if (response.status === 409) return { state: "legacy" };
+    if (!response.ok) throw new Error("Group results unavailable.");
+    return response.json();
+}
