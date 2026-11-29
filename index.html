@@ -535,16 +535,15 @@
               <form class="online-groups_preferences">
                 <fieldset>
                   <legend>Triggers to avoid</legend>
-                  <label><input type="checkbox" name="trigger" value="guns" /> Guns</label>
-                  <label><input type="checkbox" name="trigger" value="explicit-scenes" /> Sexually explicit scenes</label>
-                  <label><input type="checkbox" name="trigger" value="graphic-violence" /> Graphic violence</label>
+                  <label>Search triggers <input type="search" data-trigger-search /></label>
+                  <div data-trigger-options></div>
                 </fieldset>
                 <fieldset>
                   <legend>Preferred genres</legend>
-                  <label><input type="checkbox" name="genre" value="Drama" /> Drama</label>
-                  <label><input type="checkbox" name="genre" value="Comedy" /> Comedy</label>
-                  <label><input type="checkbox" name="genre" value="Adventure" /> Adventure</label>
-                  <label><input type="checkbox" name="genre" value="Horror" /> Horror</label>
+                  <details>
+                    <summary>Browse movie genres</summary>
+                    <div data-genre-options></div>
+                  </details>
                 </fieldset>
                 <button type="submit" class="search-bar_button">Done choosing</button>
                 <button type="button" class="search-bar_button" data-edit-choices hidden>Edit choices</button>
@@ -554,6 +553,10 @@
                 <h4 id="group-results-title">Group recommendations</h4>
                 <p role="status"></p>
                 <button type="button" class="search-bar_button" data-refresh-results>Check results</button>
+                <p data-result-sources hidden>
+                  <a href="https://www.doesthedogdie.com/">Powered by DoesTheDogDie.com</a>.
+                  <a href="https://www.themoviedb.org/">Movie data from TMDB</a>.
+                </p>
                 <ul class="solo-recommendations_list"></ul>
               </section>
             </section>

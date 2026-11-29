@@ -38,11 +38,16 @@ export async function joinRoom(code) {
 }
 
 export async function saveRoomPreferences(code, preferences) {
-    const [{ app, user }, { doc, getFirestore, setDoc }] = await Promise.all([
-        getGuestSession(),
-        import(sdk + "firebase-firestore.js"),
-    ]);
-    await setDoc(doc(getFirestore(app), "rooms", code, "preferences", user.uid), preferences);
+    const { user } = await getGuestSession();
+    const response = await fetch(`/api/group-preferences?${new URLSearchParams({ code })}`, {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${await user.getIdToken()}`,
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify(preferences),
+    });
+    if (!response.ok) throw new Error("Could not save group choices.");
 }
 
 export async function loadRoomPreferences(code) {

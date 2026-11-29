@@ -32,7 +32,73 @@ export function setupOnlineGroups(section) {
     const preferences = room.querySelector(".online-groups_preferences");
     const preferenceStatus = preferences.querySelector("[role=status]");
     const saveButton = preferences.querySelector('button[type="submit"]');
-    const choiceFields = preferences.querySelectorAll('input[type="checkbox"]');
+    const triggerSearch = preferences.querySelector("[data-trigger-search]");
+    const triggerOptions = preferences.querySelector("[data-trigger-options]");
+    const genreOptions = preferences.querySelector("[data-genre-options]");
+    const resultSources = room.querySelector("[data-result-sources]");
+    let optionsRequest;
+
+    function loadOptions() {
+        optionsRequest ??= fetch("/api/group-options")
+            .then(response => {
+                if (!response.ok) throw new Error("Group options unavailable.");
+                return response.json();
+            })
+            .catch(error => {
+                optionsRequest = undefined;
+                throw error;
+            });
+        return optionsRequest;
+    }
+
+    function addChoice(parent, name, option, checked) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.name = name;
+        input.value = String(option.id);
+        input.checked = checked;
+        label.append(input, " ", option.name);
+        parent.append(label);
+    }
+
+    function showOptions(options, selected) {
+        triggerSearch.value = "";
+        triggerOptions.replaceChildren();
+        genreOptions.replaceChildren();
+        for (const genre of options.genres) {
+            addChoice(genreOptions, "genre", genre,
+                selected.genre.has(String(genre.id)) || selected.genre.has(genre.name));
+        }
+        const categories = new Map();
+        for (const category of options.categories) {
+            const details = document.createElement("details");
+            const summary = document.createElement("summary");
+            summary.textContent = category.name;
+            details.append(summary);
+            triggerOptions.append(details);
+            categories.set(category.id, details);
+        }
+        for (const trigger of options.triggers) {
+            const category = categories.get(trigger.topicCategoryId) ?? triggerOptions;
+            const checked = selected.trigger.has(String(trigger.id));
+            addChoice(category, "trigger", trigger, checked);
+            if (checked && category instanceof HTMLDetailsElement) category.open = true;
+        }
+        filterTriggers();
+    }
+
+    function filterTriggers() {
+        const query = triggerSearch.value.trim().toLowerCase();
+        for (const label of triggerOptions.querySelectorAll("label")) {
+            label.hidden = !label.textContent.toLowerCase().includes(query);
+        }
+        for (const details of triggerOptions.querySelectorAll("details")) {
+            details.hidden = !details.querySelector("label:not([hidden])");
+            if (query && !details.hidden) details.open = true;
+        }
+    }
+    triggerSearch.addEventListener("input", filterTriggers);
     let activeRoom;
     const choiceGroups = preferences.querySelectorAll("fieldset");
     const editButton = preferences.querySelector("[data-edit-choices]");
@@ -41,26 +107,33 @@ export function setupOnlineGroups(section) {
     const joinButton = joinForm.querySelector('button[type="submit"]');
     let preferencesReady = false;
     let resultRequest;
+    let resultTimer;
+    let resultDelay = 5000;
     const resultPanel = room.querySelector(".online-groups_results");
     const resultStatus = resultPanel.querySelector("[role=status]");
     const resultList = resultPanel.querySelector("ul");
     const refreshButton = resultPanel.querySelector("[data-refresh-results]");
 
     function resetResults() {
+        clearTimeout(resultTimer);
+        resultDelay = 5000;
         resultRequest?.abort();
         resultPanel.hidden = true;
         resultList.replaceChildren();
+        resultSources.hidden = true;
         refreshButton.hidden = false;
         refreshButton.disabled = false;
     }
 
-    async function refreshResults(code) {
+    async function refreshResults(code, automatic = false) {
+        clearTimeout(resultTimer);
+        if (!automatic) resultDelay = 5000;
         resultRequest?.abort();
         const request = new AbortController();
         resultRequest = request;
         resultPanel.hidden = false;
         refreshButton.disabled = true;
-        resultStatus.textContent = "Checking group recommendations…";
+        if (!automatic) resultStatus.textContent = "Checking group recommendations…";
         try {
             const { loadRoomResult } = await import("./groupRooms.js");
             const result = await loadRoomResult(code, request.signal);
@@ -72,7 +145,9 @@ export function setupOnlineGroups(section) {
                 return;
             }
             if (result.state === "waiting") {
-                resultStatus.textContent = `${result.submittedCount}/${result.expectedCount} submitted. Check again after everyone finishes.`;
+                resultStatus.textContent = `${result.submittedCount}/${result.expectedCount} submitted. Results appear when everyone finishes.`;
+                resultTimer = setTimeout(() => void refreshResults(code, true), resultDelay);
+                resultDelay = Math.min(resultDelay * 2, 30000);
                 return;
             }
             if (result.state !== "ready" || !Array.isArray(result.movies)) {
@@ -85,12 +160,22 @@ export function setupOnlineGroups(section) {
                 const genres = document.createElement("p");
                 title.textContent = movie.title;
                 genres.textContent = movie.genres.join(" · ");
+                if (typeof movie.posterPath === "string" && /^\/[a-z0-9]+\.(?:jpg|png)$/i.test(movie.posterPath)) {
+                    const poster = document.createElement("img");
+                    poster.src = `https://image.tmdb.org/t/p/w185${movie.posterPath}`;
+                    poster.alt = "";
+                    poster.width = 93;
+                    poster.loading = "lazy";
+                    card.append(poster);
+                }
                 card.append(title, genres);
                 resultList.append(card);
             }
+            const sample = result.catalog === "live" ? "" : "sample ";
             resultStatus.textContent = result.movies.length
-                ? `${result.movies.length} matching sample ${result.movies.length === 1 ? "movie" : "movies"}.`
-                : "No sample movies match the group’s choices.";
+                ? `${result.movies.length} matching ${sample}${result.movies.length === 1 ? "movie" : "movies"}.`
+                : `No ${sample}movies match the group’s choices.`;
+            resultSources.hidden = result.catalog !== "live";
             refreshButton.hidden = true;
             preferences.hidden = true;
         } catch {
@@ -114,7 +199,7 @@ export function setupOnlineGroups(section) {
         resetResults();
         showCompleted(false);
         preferenceStatus.textContent = "";
-        choiceFields[0].focus();
+        triggerSearch.focus();
     });
 
     preferences.addEventListener("submit", async event => {
@@ -151,7 +236,9 @@ export function setupOnlineGroups(section) {
         showCompleted(false);
         preferencesReady = false;
         saveButton.disabled = true;
-        for (const field of choiceFields) field.disabled = true;
+        triggerSearch.disabled = true;
+        triggerOptions.replaceChildren();
+        genreOptions.replaceChildren();
         activeRoom = code;
         preferenceStatus.textContent = "Loading your choices…";
         heading.textContent = isHost ? `Room created · ${code}` : `Room joined · ${code}`;
@@ -171,15 +258,22 @@ export function setupOnlineGroups(section) {
                 trigger: new Set(saved?.avoidedTriggers),
                 genre: new Set(saved?.genres),
             };
-            for (const field of choiceFields) {
-                field.checked = selected[field.name].has(field.value);
-                field.disabled = false;
+            if (saved) {
+                showCompleted(true);
+                preferenceStatus.textContent = "Your choices are submitted.";
+                void refreshResults(code);
             }
+            showOptions(await loadOptions(), selected);
+            triggerSearch.disabled = false;
             preferencesReady = true;
             saveButton.disabled = false;
             showCompleted(Boolean(saved));
-            preferenceStatus.textContent = saved ? "Your choices are submitted." : "";
-            if (saved) void refreshResults(code);
+            const hasLegacyWarnings = [...selected.trigger].some(value => !/^\d+$/.test(value));
+            if (hasLegacyWarnings) editButton.hidden = true;
+            preferenceStatus.textContent = hasLegacyWarnings
+                ? "Your original choices are saved. Create a new room to choose updated triggers."
+                : saved ? "Your choices are submitted." : "";
+
         } catch {
             preferenceStatus.textContent = "Could not load your choices. Reopen the invite to try again.";
         }

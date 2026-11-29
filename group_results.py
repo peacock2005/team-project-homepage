@@ -26,7 +26,7 @@ def firebase_services():
     return app, firestore.client(app)
 
 
-def read_or_finalize_group_result(transaction, database, code, uid):
+def read_or_finalize_group_result(transaction, database, code, uid, discover=None):
     room = database.collection("rooms").document(code)
     settings = room.get(transaction=transaction, timeout=10).to_dict() or {}
     members = room.collection("members")
@@ -55,15 +55,49 @@ def read_or_finalize_group_result(transaction, database, code, uid):
         if choice.exists
     } if roster else {}
 
-    with CATALOG.open(encoding="utf-8") as handle:
-        movies = json.load(handle)
-    result = group_candidates(expected, roster, submitted, movies)
+    live = discover is not None and any(choice.get("catalog") == "live" for choice in submitted.values())
+    if live:
+        result = group_candidates(expected, roster, submitted, [])
+        if result["state"] == "ready":
+            result.update(movies=discover(submitted), catalog="live")
+    else:
+        with CATALOG.open(encoding="utf-8") as handle:
+            movies = json.load(handle)
+        result = group_candidates(expected, roster, submitted, movies)
     if result["state"] == "ready":
         transaction.create(result_ref, result)
     return result
 
 
-def get_group_result(code, token):
+def write_group_choices(transaction, database, code, uid, choices, options_provider):
+    room = database.collection("rooms").document(code)
+    if not room.collection("members").document(uid).get(transaction=transaction, timeout=10).exists:
+        raise GroupResultError(403, "You must be a room participant.")
+    if room.collection("meta").document("result").get(transaction=transaction, timeout=10).exists:
+        raise GroupResultError(409, "Group results have already been finalized.")
+    if not isinstance(choices, dict) or choices.keys() != {"genres", "avoidedTriggers"}:
+        raise GroupResultError(400, "Invalid choices.")
+    options = options_provider()
+    for field, option_key in (("genres", "genres"), ("avoidedTriggers", "triggers")):
+        values = choices[field]
+        allowed = {str(item["id"]) for item in options[option_key]}
+        if (not isinstance(values, list) or len(values) > len(allowed)
+                or any(type(value) is not str or value not in allowed for value in values)
+                or len(set(values)) != len(values)):
+            raise GroupResultError(400, "Invalid choices.")
+    transaction.set(room.collection("preferences").document(uid), {**choices, "catalog": "live"})
+    return {"saved": True}
+
+
+def save_group_choices(code, token, choices, options_provider):
+    return run_group_transaction(code, token, write_group_choices, choices, options_provider)
+
+
+def get_group_result(code, token, discover=None):
+    return run_group_transaction(code, token, read_or_finalize_group_result, discover)
+
+
+def run_group_transaction(code, token, operation, *args):
     try:
         from firebase_admin import auth, exceptions
         from google.api_core.exceptions import AlreadyExists, GoogleAPICallError, RetryError
@@ -75,11 +109,11 @@ def get_group_result(code, token):
     try:
         app, database = firebase_services()
         uid = auth.verify_id_token(token, app=app)["uid"]
-        finalize = transactional(read_or_finalize_group_result)
+        finalize = transactional(operation)
         try:
-            return finalize(database.transaction(), database, code, uid)
+            return finalize(database.transaction(), database, code, uid, *args)
         except AlreadyExists:
-            return finalize(database.transaction(), database, code, uid)
+            return finalize(database.transaction(), database, code, uid, *args)
     except auth.CertificateFetchError:
         raise GroupResultError(503, "Group results are temporarily unavailable.") from None
     except (auth.InvalidIdTokenError, auth.ExpiredIdTokenError):

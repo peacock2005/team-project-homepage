@@ -1,29 +1,198 @@
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
 
-from group_results import GroupResultError, get_group_result
+from group_results import GroupResultError, get_group_result, save_group_choices
 
 PROJECT_DIR = Path(__file__).resolve().parent
 ENV_FILE = PROJECT_DIR / ".env.local"
 
 
-def load_api_key():
+def load_api_key(key_name="TMDB_API_KEY"):
+    configured = os.environ.get(key_name, "").strip()
+    if configured:
+        return configured
+
     # Read the API key without exposing the configuration file.
     if not ENV_FILE.is_file():
         return ""
 
     for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():
         name, separator, value = line.partition("=")
-        if separator and name.strip() == "TMDB_API_KEY":
+        if separator and name.strip() == key_name:
             return value.strip().strip('"').strip("'")
 
     return ""
+
+
+def get_ddd_json(path, api_key):
+    request = Request(
+        f"https://www.doesthedogdie.com/api/v3/{path}",
+        headers={"X-API-KEY": api_key, "Accept": "application/json"},
+    )
+    with urlopen(request, timeout=10) as response:
+        return json.load(response)
+
+
+def lookup_movie_triggers(tmdb_id, api_key):
+    result = {
+        "tmdbId": tmdb_id,
+        "status": "unknown",
+        "triggers": [],
+        "source": {
+            "label": "Powered by DoesTheDogDie.com",
+            "url": "https://www.doesthedogdie.com",
+        },
+    }
+    items = get_ddd_json(f"items?{urlencode({'tmdb': tmdb_id})}", api_key)
+    if not isinstance(items, list):
+        raise ValueError("Unexpected DDD item search response")
+    matches = {
+        item["id"] for item in items
+        if isinstance(item, dict)
+        and item.get("tmdbId") == tmdb_id
+        and item.get("itemTypeName") == "Movie"
+        and type(item.get("id")) is int
+        and item["id"] > 0
+    }
+    if len(matches) != 1:
+        return result
+
+    item_id = next(iter(matches))
+    try:
+        item = get_ddd_json(f"items/{item_id}", api_key)
+    except HTTPError as error:
+        if error.code == 404:
+            return result
+        raise
+
+    if not isinstance(item, dict):
+        raise ValueError("Unexpected DDD item detail response")
+    if (
+        item.get("id") != item_id
+        or item.get("tmdbId") != tmdb_id
+        or item.get("itemTypeName") != "Movie"
+    ):
+        return result
+
+    stats = item.get("topicItemStats")
+    if not isinstance(stats, list):
+        return result
+
+    # A positive report takes priority over negative or unrated duplicates.
+    by_topic = {}
+    for topic in stats:
+        if not isinstance(topic, dict):
+            continue
+        topic_id, name = topic.get("topicId"), topic.get("topicName")
+        yes, no = topic.get("yesSum"), topic.get("noSum")
+        if type(topic_id) is not int or topic_id <= 0 or not isinstance(name, str) or not name.strip():
+            continue
+        if type(yes) is not int or type(no) is not int or min(yes, no) < 0:
+            continue
+
+        report = by_topic.setdefault(topic_id, {"topicId": topic_id, "name": name, "status": "unknown"})
+        if yes > 0:
+            report["status"] = "reported"
+        elif no > 0 and report["status"] == "unknown":
+            report["status"] = "not_reported"
+
+    result["triggers"] = list(by_topic.values())
+    if any(topic["status"] != "unknown" for topic in result["triggers"]):
+        result["status"] = "available"
+    return result
+
+
+@lru_cache(maxsize=1)
+def load_group_options():
+    tmdb_key = load_api_key()
+    ddd_key = load_api_key("DDD_API")
+    if not tmdb_key or not ddd_key:
+        raise GroupResultError(503, "Group options are not configured.")
+
+    request = Request(
+        "https://api.themoviedb.org/3/genre/movie/list?language=en-US",
+        headers={"Accept": "application/json", "Authorization": f"Bearer {tmdb_key}"},
+    )
+    with urlopen(request, timeout=10) as response:
+        genres = json.load(response)
+    if not isinstance(genres, dict) or not isinstance(genres.get("genres"), list):
+        raise ValueError("Unexpected TMDB genre list")
+
+    topics = get_ddd_json("topics", ddd_key)
+    categories = get_ddd_json("topiccategories", ddd_key)
+    if not isinstance(topics, list) or not isinstance(categories, list):
+        raise ValueError("Unexpected DDD topic list")
+
+    def public_options(rows, fields):
+        return [
+            {field: row[field] for field in fields if field in row}
+            for row in rows
+            if isinstance(row, dict)
+            and type(row.get("id")) is int
+            and isinstance(row.get("name"), str)
+        ]
+
+    return {
+        "genres": public_options(genres["genres"], ("id", "name")),
+        "triggers": public_options(topics, ("id", "name", "topicCategoryId")),
+        "categories": public_options(categories, ("id", "name")),
+    }
+
+
+def discover_group_movies(choices):
+    options = load_group_options()
+    genre_names = {str(row["id"]): row["name"] for row in options["genres"]}
+    genre_ids = {name.casefold(): identifier for identifier, name in genre_names.items()}
+    selected_genres = {genre_ids.get(value.casefold(), value) for choice in choices.values() for value in choice["genres"]}
+    avoided = {value for choice in choices.values() for value in choice["avoidedTriggers"]}
+    # Legacy demo warning keys have no verified one-to-one mapping to DDD topics.
+    if any(not value.isdecimal() for value in avoided):
+        return []
+
+    token = load_api_key()
+    ddd_key = load_api_key("DDD_API")
+    params = {"language": "en-US", "include_adult": "false", "sort_by": "popularity.desc"}
+    if selected_genres:
+        params["with_genres"] = "|".join(sorted(selected_genres))
+    request = Request(
+        f"https://api.themoviedb.org/3/discover/movie?{urlencode(params)}",
+        headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
+    )
+    with urlopen(request, timeout=10) as response:
+        movies = json.load(response)["results"]
+
+    def check(movie):
+        if avoided:
+            trigger_data = lookup_movie_triggers(movie["id"], ddd_key)
+            reported_absent = {
+                str(topic["topicId"]) for topic in trigger_data["triggers"]
+                if topic["status"] == "not_reported"
+            }
+            if not avoided <= reported_absent:
+                return None
+        return {
+            "id": movie["id"],
+            "title": movie["title"],
+            "posterPath": movie.get("poster_path"),
+            "genres": [genre_names[str(genre)] for genre in movie["genre_ids"] if str(genre) in genre_names],
+        }
+
+    if not avoided:
+        return [check(movie) for movie in movies[:5]]
+
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        matches = [movie for movie in workers.map(check, movies[:8]) if movie is not None]
+        if len(matches) < 5:
+            matches.extend(movie for movie in workers.map(check, movies[8:12]) if movie is not None)
+    return matches[:5]
 
 
 class FramecheckHandler(BaseHTTPRequestHandler):
@@ -42,6 +211,10 @@ class FramecheckHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/search":
             self.search_movies(parsed.query)
+            return
+
+        if parsed.path == "/api/group-options":
+            self.group_options()
             return
 
         # Serve only the files needed by the application.
@@ -89,6 +262,17 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def group_options(self):
+        try:
+            result = load_group_options()
+        except GroupResultError as error:
+            self.send_json(error.status, {"error": str(error)}, no_store=True)
+            return
+        except (URLError, TimeoutError, ValueError):
+            self.send_json(502, {"error": "Could not retrieve group options."}, no_store=True)
+            return
+        self.send_json(200, result)
+
     def search_movies(self, query_string):
         query = parse_qs(query_string).get("query", [""])[0].strip()
 
@@ -125,12 +309,12 @@ class FramecheckHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
-        if parsed.path != "/api/group-results":
+        if parsed.path not in {"/api/group-results", "/api/group-preferences"}:
             self.send_json(404, {"error": "Not found."})
             return
-        self.group_results(parsed.query)
+        self.group_results(parsed.query, save=parsed.path == "/api/group-preferences")
 
-    def group_results(self, query_string):
+    def group_results(self, query_string, *, save=False):
         code = parse_qs(query_string).get("code", [""])[0].strip().upper()
         if not re.fullmatch(r"[A-HJ-NP-Z2-9]{8}", code):
             self.send_json(400, {"error": "A valid room code is required."}, no_store=True)
@@ -142,9 +326,22 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            result = get_group_result(code, auth_header[1])
+            if save:
+                length = self.headers.get("Content-Length", "")
+                if not length.isdecimal() or len(length) > 5 or not 0 < int(length) <= 8192:
+                    raise GroupResultError(400, "Invalid choices.")
+                try:
+                    choices = json.loads(self.rfile.read(int(length)))
+                except (ValueError, UnicodeError):
+                    raise GroupResultError(400, "Invalid choices.") from None
+                result = save_group_choices(code, auth_header[1], choices, load_group_options)
+            else:
+                result = get_group_result(code, auth_header[1], discover_group_movies)
         except GroupResultError as error:
             self.send_json(error.status, {"error": str(error)}, no_store=True)
+            return
+        except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+            self.send_json(502, {"error": "Could not retrieve movie data."}, no_store=True)
             return
         self.send_json(200, result, no_store=True)
 
