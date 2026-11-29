@@ -221,6 +221,10 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.search_movies(parsed.query)
             return
 
+        if parsed.path == "/api/movie-details":
+            self.movie_details(parsed.query)
+            return
+
         if parsed.path == "/api/group-options":
             self.group_options()
             return
@@ -280,6 +284,28 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(502, {"error": "Could not retrieve group options."}, no_store=True)
             return
         self.send_json(200, result)
+
+    def movie_details(self, query_string):
+        movie_id = parse_qs(query_string).get("id", [""])[0]
+        if not re.fullmatch(r"[1-9][0-9]{0,9}", movie_id):
+            self.send_json(400, {"error": "Invalid movie ID."})
+            return
+        key = load_api_key()
+        if not key:
+            self.send_json(503, {"error": "Movie details are not configured."})
+            return
+        request = Request(
+            f"https://api.themoviedb.org/3/movie/{movie_id}?language=en-US",
+            headers={"Accept": "application/json", "Authorization": f"Bearer {key}"},
+        )
+        try:
+            with urlopen(request, timeout=10) as response:
+                data = json.load(response)
+            self.send_json(200, {field: data.get(field) for field in ("release_date", "overview", "poster_path")})
+        except HTTPError as error:
+            self.send_json(404 if error.code == 404 else 502, {"error": "Could not retrieve movie details."})
+        except (URLError, TimeoutError, ValueError, AttributeError):
+            self.send_json(502, {"error": "Could not retrieve movie details."})
 
     def search_movies(self, query_string):
         params = parse_qs(query_string)

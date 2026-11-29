@@ -1,3 +1,4 @@
+import { showMovieDetails } from "./movieDetails.js";
 import { createMoviePoster } from "./moviePoster.js";
 import { searchMovies } from "./api.js";
 const initialView = document.documentElement.dataset.view;
@@ -42,47 +43,7 @@ async function startApp() {
             card.appendChild(openButton);
             movieGrid.appendChild(card);
 
-            // Open a dialog with the selected movie's details.
-            openButton.addEventListener("click", () => {
-                const dialog = document.createElement("dialog");
-                dialog.className = "movie-dialog";
-                dialog.setAttribute("aria-labelledby", "movie-dialog-title");
-
-                const closeButton = document.createElement("button");
-                closeButton.type = "button";
-                closeButton.className = "movie-dialog_close";
-                closeButton.textContent = "×";
-                closeButton.setAttribute("aria-label", "Close movie details");
-            
-                const dialogPoster = createMoviePoster(movie.poster_path, { size: "w500", alt: `${movieTitle} poster`, eager: true });
-                dialogPoster.classList.add("movie-dialog_poster");
-                dialog.append(dialogPoster);
-
-                const content = document.createElement("div");
-                content.className = "movie-dialog_content";
-
-                const dialogTitle = document.createElement("h2");
-                dialogTitle.id = "movie-dialog-title";
-                dialogTitle.textContent = movieTitle;
-
-                const releaseDate = document.createElement("p");
-                releaseDate.textContent = movie.release_date
-                ? `Release date: ${movie.release_date}`
-                : "Release date unavailable";
-
-                const overview = document.createElement("p");
-                overview.textContent = movie.overview || "No overview available.";
-
-                content.append(dialogTitle, releaseDate, overview);
-                dialog.prepend(closeButton);
-                dialog.appendChild(content);
-                document.body.appendChild(dialog);
-
-                closeButton.addEventListener("click", () => dialog.close());
-                dialog.addEventListener("close", () => dialog.remove());
-
-                dialog.showModal();
-            });
+            openButton.addEventListener("click", () => showMovieDetails(movie));
         });
     }
 

@@ -1,3 +1,5 @@
+import { loadMovieDetails } from "./api.js";
+import { showMovieDetails } from "./movieDetails.js";
 import { createMoviePoster } from "./moviePoster.js";
 
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -162,12 +164,22 @@ export function setupOnlineGroups(section) {
 
             for (const movie of result.movies) {
                 const card = document.createElement("li");
-                const title = document.createElement("h3");
-                const genres = document.createElement("p");
+                const title = document.createElement("span");
+                title.className = "group-recommendation_title";
+                const genres = document.createElement("span");
+                genres.className = "group-recommendation_genres";
                 title.textContent = movie.title;
                 genres.textContent = movie.genres.join(" · ");
-                card.append(createMoviePoster(movie.posterPath));
-                card.append(title, genres);
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "group-recommendation_movie";
+                button.setAttribute("aria-label", movie.title);
+                button.append(createMoviePoster(movie.posterPath), title, genres);
+                button.addEventListener("click", () => showMovieDetails(
+                    { title: movie.title, poster_path: movie.posterPath },
+                    result.catalog === "live" ? signal => loadMovieDetails(movie.id, signal) : undefined,
+                ));
+                card.append(button);
                 resultList.append(card);
             }
             const sample = result.catalog === "live" ? "" : "sample ";

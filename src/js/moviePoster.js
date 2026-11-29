@@ -1,5 +1,5 @@
 export function createMoviePoster(path, { size = "w185", alt = "", eager = false } = {}) {
-    const frame = document.createElement("div");
+    const frame = document.createElement("span");
     frame.className = "movie-poster";
     const showFallback = () => {
         const fallback = document.createElement("span");

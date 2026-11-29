@@ -41,10 +41,16 @@ Both modes use the same rule-based movie selection and preserve TMDB popularity 
 
 For example, if one guest chooses Drama and another chooses Comedy and avoids `a dog dies`, the group can receive either genre. Each recommended title must have a DDD report that no dog dies and no report that one does. A title with unknown data for that warning is excluded.
 
+### Where the filters and reports come from
+
+- The browser loads available filters from `/api/group-options`. The server gets genres from TMDB, trigger IDs and names from DDD's `topics`, and category names from `topiccategories`. The UI groups triggers by category ID and matches searches against their display names. Selections are submitted as IDs, such as `153` for `a dog dies`. API keys stay on the server.
+- For each candidate, the server looks for exactly one DDD movie record with the same TMDB ID. No exact match or multiple exact matches leave the title unconfirmed. For a matched movie, the server checks the yes/no report counts for each selected DDD topic ID.
+- The server temporarily reuses recent movie checks and serializes concurrent result requests for the same room to reduce repeated calls. A group lookup rate-limited by an external provider shows a retry message. The room result is still pending until a lookup succeeds.
+
 ### Group submissions and results
 
 - The creator sets the total number of participants (2–30, including the creator). Results are calculated once the expected number of participants has submitted. Each participant can update their own choices until a result is finalized.
-- Firestore stores one finalized list per room. All participants receive the same list and order, including after reopening the invitation. Individual selections stay private.
+- Firestore stores one finalized list per room. All participants receive the same list and order, including after reopening the invitation. Select a recommended title to open its movie details. Individual selections stay private.
 - Previously finalized demo rooms keep their stored results. Use a new room to test the live catalog or replace legacy demo warnings.
 
 ## Open-source software and external services

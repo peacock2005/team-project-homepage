@@ -7,3 +7,10 @@ export async function searchMovies(query, { genres = [], avoidedTriggers = [], p
     if (!response.ok) throw new Error("Failed to fetch movies.");
     return response.json();
 }
+
+export async function loadMovieDetails(id, signal) {
+    const params = new URLSearchParams({ id });
+    const response = await fetch(`/api/movie-details?${params}`, { signal });
+    if (!response.ok) throw new Error("Could not retrieve movie details.");
+    return response.json();
+}

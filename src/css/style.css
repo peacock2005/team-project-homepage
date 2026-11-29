@@ -595,3 +595,36 @@ html:is([data-view="solo"], [data-view="group"]) .search-row {
   margin-block-start: 1rem;
   text-align: center;
 }
+
+.group-recommendation_movie {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.group-recommendation_movie:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.movie-poster,
+.group-recommendation_title,
+.group-recommendation_genres {
+  display: block;
+}
+
+.group-recommendation_title {
+  font-weight: 700;
+}
+
+.group-recommendation_genres {
+  margin-block-start: 0.375rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
