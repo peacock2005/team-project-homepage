@@ -26,7 +26,15 @@ Frame Check helps people find movies by title, get individual recommendations, a
 - Firestore stores one finalized result per room. Reopening the invite returns that result. Participants see the same titles, genres, and available posters. Individual selections stay private, and changes are blocked after finalization.
 - Previously finalized demo rooms still display their stored results. Use a new room to test the live movie catalog or to replace older demo warning selections.
 
-Movie data and posters come from [TMDB](https://www.themoviedb.org/). Content warning reports come from [DoesTheDogDie.com](https://www.doesthedogdie.com/). Firebase's [JavaScript SDK](https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE) and [Python Admin SDK](https://github.com/firebase/firebase-admin-python) are open source under Apache 2.0. Cloud Firestore is a managed Google service.
+## Open-source software and external services
+
+| Open-source component | Use in Frame Check | License |
+| --- | --- | --- |
+| Firebase JavaScript SDK | Guest sign-in and browser access to Firestore | [Apache 2.0](https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE) |
+| Firebase Admin Python SDK | Verify guest tokens and manage group results on the server | [Apache 2.0](https://github.com/firebase/firebase-admin-python/blob/master/LICENSE) |
+| Cloudflare cloudflared | Optional tool for sharing a temporary HTTPS demo | [Apache 2.0](https://github.com/cloudflare/cloudflared/blob/master/LICENSE) |
+
+Frame Check stores room data in the managed [Cloud Firestore](https://firebase.google.com/docs/firestore) service. Movie metadata and posters come from [TMDB](https://www.themoviedb.org/), and content warning reports come from [DoesTheDogDie.com](https://www.doesthedogdie.com/). The services and their data are subject to their respective terms.
 
 ## Test with two guests
 
