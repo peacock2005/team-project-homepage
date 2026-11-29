@@ -1,5 +1,6 @@
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
+const quickTriggerIds = [153, 161, 167, 232];
 
 export function normalizeRoomCode(value) {
     const code = value.trim().toUpperCase();
@@ -79,7 +80,21 @@ export function setupOnlineGroups(section) {
             triggerOptions.append(details);
             categories.set(category.id, details);
         }
+        const quick = document.createElement("div");
+        quick.dataset.quickTriggers = "";
+        const quickTitle = document.createElement("p");
+        quickTitle.textContent = "Quick picks";
+        quick.append(quickTitle);
+        triggerOptions.prepend(quick);
+
+        const triggersById = new Map(options.triggers.map(trigger => [trigger.id, trigger]));
+        for (const id of quickTriggerIds) {
+            const trigger = triggersById.get(id);
+            if (trigger) addChoice(quick, "trigger", trigger, selected.trigger.has(String(id)));
+        }
+
         for (const trigger of options.triggers) {
+            if (quickTriggerIds.includes(trigger.id)) continue;
             const category = categories.get(trigger.topicCategoryId) ?? triggerOptions;
             const checked = selected.trigger.has(String(trigger.id));
             addChoice(category, "trigger", trigger, checked);
@@ -93,6 +108,8 @@ export function setupOnlineGroups(section) {
         for (const label of triggerOptions.querySelectorAll("label")) {
             label.hidden = !label.textContent.toLowerCase().includes(query);
         }
+        const quick = triggerOptions.querySelector("[data-quick-triggers]");
+        if (quick) quick.hidden = !quick.querySelector("label:not([hidden])");
         for (const details of triggerOptions.querySelectorAll("details")) {
             details.hidden = !details.querySelector("label:not([hidden])");
             if (query && !details.hidden) details.open = true;

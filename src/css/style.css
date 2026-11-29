@@ -434,7 +434,7 @@ header h1 {
   border-radius: 8px;
 }
 
-.online-groups_preferences fieldset label {
+.online-groups_preferences fieldset label:not([hidden]) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
