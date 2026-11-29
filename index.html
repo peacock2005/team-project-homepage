@@ -84,98 +84,7 @@
               <span class="genre-section_instruction">Select multiple</span>
             </div>
 
-            <div class="genre-options">
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="drama"
-                  id="genre-drama"
-                />
-                Drama
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="comedy"
-                  id="genre-comedy"
-                />
-                Comedy
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="romance"
-                  id="genre-romance"
-                />
-                Romance
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="sci-fi"
-                  id="genre-sci-fi"
-                />
-                Sci-Fi
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="fantasy"
-                  id="genre-fantasy"
-                />
-                Fantasy
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="adventure"
-                  id="genre-adventure"
-                />
-                Adventure
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="horror"
-                  id="genre-horror"
-                />
-                Horror
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="thriller"
-                  id="genre-thriller"
-                />
-                Thriller
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="animation"
-                  id="genre-animation"
-                />
-                Animation
-              </label>
-              <label class="genre-option">
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value="documentary"
-                  id="genre-documentary"
-                />
-                Documentary
-              </label>
-            </div>
+            <div class="genre-options"></div>
           </fieldset>
           <hr class="divider" />
 
@@ -184,59 +93,16 @@
             <h3 class="content-warning-section_title">Content warnings</h3>
             <p class="content-warning-section_instruction">
               Select what you want to avoid.<br />
-              We'll hide the movies that contain it.
+              Movies with a reported or unconfirmed warning are excluded.
             </p>
 
-            <div class="content-warning-options">
-              <label class="content-warning-option">
-                <input
-                  type="checkbox"
-                  name="content-warning"
-                  value="violence"
-                />
-                Violence
-              </label>
-              <label class="content-warning-option">
-                <input type="checkbox" name="content-warning" value="death" />
-                Death
-              </label>
-              <label class="content-warning-option">
-                <input
-                  type="checkbox"
-                  name="content-warning"
-                  value="animal-cruelty"
-                />
-                Animal Cruelty
-              </label>
-              <label class="content-warning-option">
-                <input
-                  type="checkbox"
-                  name="content-warning"
-                  value="mental-health"
-                />
-                Mental Health
-              </label>
-              <label class="content-warning-option">
-                <input
-                  type="checkbox"
-                  name="content-warning"
-                  value="sexual-content"
-                />
-                Sexual Content
-              </label>
-              <label class="content-warning-option">
-                <input
-                  type="checkbox"
-                  name="content-warning"
-                  value="substance-abuse"
-                />
-                Substance Abuse
-              </label>
-            </div>
+            <label>Search triggers <input type="search" data-solo-trigger-search /></label>
+            <div class="content-warning-options"></div>
           </fieldset>
         </form>
 
         <button type="submit" form="filters-form" class="search-bar_button solo-recommendations_button" aria-controls="solo-recommendations">Recommend for me</button>
+        <p data-solo-options-status role="status"></p>
 
         <!-- Content note -->
         <div class="content-note">
@@ -279,23 +145,26 @@
               Search results <span class="search-row_number">0</span>
             </p>
 
-            <div class="search-bar">
-              <input
-                type="search"
-                id="search-input"
-                name="q"
-                required
-                class="search-bar_input"
-                aria-label="Movie title" placeholder="Search for a movie title"
-              />
-              <button type="submit" id="search-button" class="search-bar_button">
-                SEARCH
-              </button>
+            <div class="search-row_controls">
+              <div class="search-bar">
+                <input
+                  type="search"
+                  id="search-input"
+                  name="q"
+                  class="search-bar_input"
+                  aria-label="Movie title" placeholder="Search for a movie title"
+                />
+                <button type="submit" id="search-button" class="search-bar_button">
+                  SEARCH
+                </button>
+              </div>
             </div>
           </form>
+            <details class="search-row_filters">
+              <summary class="search-bar_button">Filters</summary>
+            </details>
 
           <nav class="feature-navigation" aria-label="Movie recommendations">
-            <a class="search-bar_button" href="?view=solo">Recommendations for me</a>
             <a class="search-bar_button" href="?view=group">Group recommendations</a>
           </nav>
 
@@ -510,6 +379,10 @@
 
           <!-- Film card (placeholder) -->
           <div id="movie-grid"></div>
+          <div class="search-pagination">
+            <p id="search-page-status" role="status"></p>
+            <button id="search-load-more" class="search-bar_button" type="button" hidden>Load more</button>
+          </div>
           <section id="solo-recommendations" aria-labelledby="solo-title" hidden>
             <h2 id="solo-title" tabindex="-1">Recommendations for you</h2>
             <p role="status"></p>

@@ -59,9 +59,38 @@ header h1 {
 
 /* Search bar */
 .search-row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.search-row_controls {
   display: flex;
-  align-items: center;
-  gap: 1.5rem;
+  min-inline-size: 0;
+}
+
+.search-row_filters summary {
+  inline-size: fit-content;
+}
+
+.search-row_filters summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.search-row_filters {
+  margin-block-start: 0.75rem;
+}
+
+.search-row_filters .sidebar {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  margin-block-start: 0.5rem;
+}
+
+.search-row_filters .filters-panel_toggle,
+.search-row_filters .solo-recommendations_button {
+  display: none;
 }
 
 .search-row_count {
@@ -90,6 +119,7 @@ header h1 {
 }
 
 .search-bar_input {
+  min-inline-size: 0;
   flex: 1;
   border: none;
   outline: none;
@@ -155,6 +185,17 @@ header h1 {
 .movie-card_button:focus-visible {
   outline: 3px solid #80a0ff;
   outline-offset: -3px;
+}
+
+.movie-poster > :is(img, span) {
+  box-sizing: border-box;
+  vertical-align: top;
+}
+
+.solo-recommendations_list .movie-poster {
+  width: 93px;
+  max-width: 100%;
+  margin-block-end: 0.5rem;
 }
 
 .movie-card_poster,
@@ -526,10 +567,34 @@ html:not([data-view="solo"]) .app {
   margin-inline: auto;
 }
 
+html:is([data-view="home"], [data-view="search"]) :is(.search-row, .search-row_filters, .feature-navigation) {
+  inline-size: min(100%, 42rem);
+  margin-inline: auto;
+}
+
+html:is([data-view="home"], [data-view="search"]) .feature-navigation {
+  justify-content: center;
+}
+
+html[data-view="home"] header h1 {
+  text-align: center;
+}
+
+html[data-view="home"]:has(#solo-recommendations[hidden]) .page {
+  padding-block-start: clamp(2rem, 16vh, 9rem);
+}
+
 html:not([data-view="home"]) .feature-navigation,
-html:not([data-view="solo"]) :is(.sidebar, .active-filters, #solo-recommendations),
+html[data-view="group"] :is(.sidebar, #solo-recommendations),
+html:not([data-view="solo"]) .active-filters,
+html:is([data-view="solo"], [data-view="group"]) .search-row_filters,
 html:not([data-view="group"]) :is(#group-recommendations, .group-survey),
-html:not([data-view="search"]) :is(.search-row_count, #movie-grid),
+html:not([data-view="search"]) :is(.search-row_count, #movie-grid, .search-pagination),
 html:is([data-view="solo"], [data-view="group"]) .search-row {
   display: none;
+}
+
+.search-pagination {
+  margin-block-start: 1rem;
+  text-align: center;
 }

@@ -1,3 +1,5 @@
+import { createMoviePoster } from "./moviePoster.js";
+
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const quickTriggerIds = [153, 161, 167, 232];
@@ -177,14 +179,7 @@ export function setupOnlineGroups(section) {
                 const genres = document.createElement("p");
                 title.textContent = movie.title;
                 genres.textContent = movie.genres.join(" · ");
-                if (typeof movie.posterPath === "string" && /^\/[a-z0-9]+\.(?:jpg|png)$/i.test(movie.posterPath)) {
-                    const poster = document.createElement("img");
-                    poster.src = `https://image.tmdb.org/t/p/w185${movie.posterPath}`;
-                    poster.alt = "";
-                    poster.width = 93;
-                    poster.loading = "lazy";
-                    card.append(poster);
-                }
+                card.append(createMoviePoster(movie.posterPath));
                 card.append(title, genres);
                 resultList.append(card);
             }

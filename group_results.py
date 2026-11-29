@@ -69,15 +69,9 @@ def read_or_finalize_group_result(transaction, database, code, uid, discover=Non
     return result
 
 
-def write_group_choices(transaction, database, code, uid, choices, options_provider):
-    room = database.collection("rooms").document(code)
-    if not room.collection("members").document(uid).get(transaction=transaction, timeout=10).exists:
-        raise GroupResultError(403, "You must be a room participant.")
-    if room.collection("meta").document("result").get(transaction=transaction, timeout=10).exists:
-        raise GroupResultError(409, "Group results have already been finalized.")
+def validate_movie_choices(choices, options):
     if not isinstance(choices, dict) or choices.keys() != {"genres", "avoidedTriggers"}:
         raise GroupResultError(400, "Invalid choices.")
-    options = options_provider()
     for field, option_key in (("genres", "genres"), ("avoidedTriggers", "triggers")):
         values = choices[field]
         allowed = {str(item["id"]) for item in options[option_key]}
@@ -85,6 +79,15 @@ def write_group_choices(transaction, database, code, uid, choices, options_provi
                 or any(type(value) is not str or value not in allowed for value in values)
                 or len(set(values)) != len(values)):
             raise GroupResultError(400, "Invalid choices.")
+
+
+def write_group_choices(transaction, database, code, uid, choices, options_provider):
+    room = database.collection("rooms").document(code)
+    if not room.collection("members").document(uid).get(transaction=transaction, timeout=10).exists:
+        raise GroupResultError(403, "You must be a room participant.")
+    if room.collection("meta").document("result").get(transaction=transaction, timeout=10).exists:
+        raise GroupResultError(409, "Group results have already been finalized.")
+    validate_movie_choices(choices, options_provider())
     transaction.set(room.collection("preferences").document(uid), {**choices, "catalog": "live"})
     return {"saved": True}
 

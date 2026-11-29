@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
 
-from group_results import GroupResultError, get_group_result, save_group_choices
+from group_results import GroupResultError, get_group_result, save_group_choices, validate_movie_choices
 
 PROJECT_DIR = Path(__file__).resolve().parent
 ENV_FILE = PROJECT_DIR / ".env.local"
@@ -147,6 +147,15 @@ def load_group_options():
     }
 
 
+def movie_passes_warnings(tmdb_id, avoided, ddd_key):
+    trigger_data = lookup_movie_triggers(tmdb_id, ddd_key)
+    reported_absent = {
+        str(topic["topicId"]) for topic in trigger_data["triggers"]
+        if topic["status"] == "not_reported"
+    }
+    return avoided <= reported_absent
+
+
 def discover_group_movies(choices):
     options = load_group_options()
     genre_names = {str(row["id"]): row["name"] for row in options["genres"]}
@@ -170,14 +179,8 @@ def discover_group_movies(choices):
         movies = json.load(response)["results"]
 
     def check(movie):
-        if avoided:
-            trigger_data = lookup_movie_triggers(movie["id"], ddd_key)
-            reported_absent = {
-                str(topic["topicId"]) for topic in trigger_data["triggers"]
-                if topic["status"] == "not_reported"
-            }
-            if not avoided <= reported_absent:
-                return None
+        if avoided and not movie_passes_warnings(movie["id"], avoided, ddd_key):
+            return None
         return {
             "id": movie["id"],
             "title": movie["title"],
@@ -274,12 +277,27 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         self.send_json(200, result)
 
     def search_movies(self, query_string):
-        query = parse_qs(query_string).get("query", [""])[0].strip()
+        params = parse_qs(query_string)
+        query = params.get("query", [""])[0].strip()
+        genres = set(params.get("genre", []))
+        avoided = set(params.get("trigger", []))
+
+        page = params.get("page", ["1"])[0]
+        if not re.fullmatch(r"[0-9]{1,3}", page) or not 1 <= int(page) <= 500:
+            self.send_json(400, {"error": "Invalid search page."})
+            return
 
         if not query:
             self.send_json(400, {"error": "A search query is required."})
             return
 
+        if any(not value.isascii() or not value.isdecimal() or len(value) > 10 for value in genres | avoided):
+            self.send_json(400, {"error": "Invalid movie filters."})
+            return
+        ddd_key = load_api_key("DDD_API") if avoided else ""
+        if avoided and not ddd_key:
+            self.send_json(503, {"error": "Movie trigger lookup is not configured."})
+            return
         api_key = load_api_key()
         if not api_key:
             self.send_json(500, {"error": "TMDB API key is not configured."})
@@ -288,6 +306,7 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         params = urlencode({
             "query": query,
             "language": "en-US",
+            "page": int(page),
         })
         url = f"https://api.themoviedb.org/3/search/movie?{params}"
         request = Request(
@@ -301,14 +320,47 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         try:
             with urlopen(request, timeout=10) as response:
                 data = json.load(response)
-            self.send_json(200, data)
+            movies = data["results"]
+            if genres:
+                movies = [movie for movie in movies if genres.intersection(map(str, movie.get("genre_ids", [])))]
+            if avoided:
+                with ThreadPoolExecutor(max_workers=4) as workers:
+                    candidates = movies[:12]
+                    matches = workers.map(lambda movie: movie_passes_warnings(movie["id"], avoided, ddd_key), candidates)
+                    movies = [movie for movie, matches_warnings in zip(candidates, matches) if matches_warnings]
+            self.send_json(200, {**data, "results": movies})
         except HTTPError as error:
             self.send_json(502, {"error": f"TMDB request failed: HTTP {error.code}."})
-        except (URLError, TimeoutError, ValueError):
+        except (URLError, TimeoutError, ValueError, KeyError, TypeError):
             self.send_json(502, {"error": "Could not retrieve movie data from TMDB."})
+
+    def read_movie_choices(self):
+        length = self.headers.get("Content-Length", "")
+        if not length.isdecimal() or len(length) > 5 or not 0 < int(length) <= 8192:
+            raise GroupResultError(400, "Invalid choices.")
+        try:
+            return json.loads(self.rfile.read(int(length)))
+        except (ValueError, UnicodeError):
+            raise GroupResultError(400, "Invalid choices.") from None
+
+    def solo_recommendations(self):
+        try:
+            choices = self.read_movie_choices()
+            validate_movie_choices(choices, load_group_options())
+            movies = discover_group_movies({"solo": choices})
+        except GroupResultError as error:
+            self.send_json(error.status, {"error": str(error)}, no_store=True)
+            return
+        except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+            self.send_json(502, {"error": "Could not retrieve movie data."}, no_store=True)
+            return
+        self.send_json(200, {"movies": movies}, no_store=True)
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/solo-recommendations":
+            self.solo_recommendations()
+            return
         if parsed.path not in {"/api/group-results", "/api/group-preferences"}:
             self.send_json(404, {"error": "Not found."})
             return
@@ -327,14 +379,7 @@ class FramecheckHandler(BaseHTTPRequestHandler):
 
         try:
             if save:
-                length = self.headers.get("Content-Length", "")
-                if not length.isdecimal() or len(length) > 5 or not 0 < int(length) <= 8192:
-                    raise GroupResultError(400, "Invalid choices.")
-                try:
-                    choices = json.loads(self.rfile.read(int(length)))
-                except (ValueError, UnicodeError):
-                    raise GroupResultError(400, "Invalid choices.") from None
-                result = save_group_choices(code, auth_header[1], choices, load_group_options)
+                result = save_group_choices(code, auth_header[1], self.read_movie_choices(), load_group_options)
             else:
                 result = get_group_result(code, auth_header[1], discover_group_movies)
         except GroupResultError as error:

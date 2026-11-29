@@ -17,6 +17,15 @@ Frame Check helps people find movies by title, get individual recommendations, a
 
 5. Open [Frame Check on localhost](http://127.0.0.1:8000/). A localhost invitation works on the machine running the server. To join from separate devices, open the app from a shared server address before creating the room.
 
+## Search and personal recommendations
+
+1. On the home screen, expand **Filters** to choose from all 19 TMDB movie genres and search or browse DoesTheDogDie (DDD) content warnings. Filters are optional. Use **Reset** to clear your choices.
+2. Enter a title and select **Search** to see matching TMDB titles. With the title blank, select **Recommend for me** to get actual movie recommendations. Leaving both the title and filters blank returns up to five popular movies.
+3. Submitting closes the filter panel and keeps the selected filters available for the next search. Title search shows up to 20 results per TMDB page. **Load more** appends the next page using the same filters. A page may add fewer than 20 movies if filters exclude results or if titles are already displayed. When a page has no matches, **Load more** stays available if there are more pages.
+4. Search cards open movie details. A movie whose poster is unavailable shows **No poster available**. Select **FRAME CHECK** to return home and open **Group recommendations**.
+
+Title search with content warnings checks up to 12 candidates per TMDB page. Personal recommendations use the same movie selection rules as group recommendations below.
+
 ## Group recommendation rules
 
 - The room creator sets the total number of participants (2–30, including the creator). Everyone submits before results are shown. Participants can edit their own submission until the result is finalized.
@@ -43,6 +52,20 @@ Frame Check stores room data in the managed [Cloud Firestore](https://firebase.g
 3. Reopen the invitation in the first window, click **Edit choices**, and confirm the saved option is selected. Submit it again before the other guest finishes.
 4. Submit in the second window and wait for results to appear automatically in the first. Confirm both display the same real movies in the same order, then reload an invitation and check that the result persists.
 5. In a new room, search for a DDD warning such as `a dog dies` and select it. Submit from both windows. Confirm both show the same filtered list or the same empty-result message.
+
+## Demo checklist and troubleshooting
+
+| Check | Steps and expected result |
+| --- | --- |
+| Title search and details | Search for `Spirited Away` and open the matching movie card. The title and detail dialog should appear. |
+| Search pagination | Search for `a` and select **Load more**. An unfiltered page usually adds 20 cards and preserves the earlier results. A new search starts from page one. |
+| Personal recommendations | Clear the title, open **Filters**, choose **Drama**, then select **Recommend for me**. The results show up to five movies with titles and available posters. **Reset** clears the choices and recommendation results. |
+| Group recommendations | Return home. Use the two-guest procedure above and confirm the lists match after the last submission and after reload. |
+
+- If the page fails to load, confirm the Python server is still running and use the port printed at startup. Restart the server after changing Python code.
+- If filters or movies fail to load, check the server's TMDB and DDD credentials. DDD can rate-limit requests during repeated tests. Try again later if that happens. A successful empty result is shown separately from an API failure.
+- If group results fail, check the server's Firebase project and Firestore permissions. Use separate browser sessions for the two guests.
+- If using a temporary HTTPS demo, create the room from the shared HTTPS address before copying the invitation. The link works while the host's local server and tunnel are running.
 
 ## Git workflow
 
