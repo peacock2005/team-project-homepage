@@ -519,6 +519,8 @@
           <details class="online-groups" id="group-recommendations" open>
             <summary>Group recommendations</summary>
             <p>Create a room and share its invite link. Join by code if you only have the code.</p>
+            <label for="group-size">Participants (including you)</label>
+            <input id="group-size" type="number" min="2" max="30" value="2" step="1" required />
             <button type="button" class="search-bar_button" data-create-room>Create room</button>
             <form>
               <label for="online-room-code">Room code</label>

@@ -37,6 +37,7 @@ export function setupOnlineGroups(section) {
     const choiceGroups = preferences.querySelectorAll("fieldset");
     const editButton = preferences.querySelector("[data-edit-choices]");
     const createButton = section.querySelector("[data-create-room]");
+    const groupSizeInput = section.querySelector("#group-size");
     const joinButton = joinForm.querySelector('button[type="submit"]');
     let preferencesReady = false;
 
@@ -118,6 +119,8 @@ export function setupOnlineGroups(section) {
     }
 
     createButton.addEventListener("click", async () => {
+        if (!groupSizeInput.reportValidity()) return;
+        const expectedCount = groupSizeInput.valueAsNumber;
         createButton.disabled = true;
         joinButton.disabled = true;
         room.hidden = true;
@@ -125,7 +128,7 @@ export function setupOnlineGroups(section) {
         try {
             const code = generateRoomCode();
             const { createRoom } = await import("./groupRooms.js");
-            await createRoom(code);
+            await createRoom(code, expectedCount);
             await showRoom(code, true);
         } catch {
             status.textContent = "Could not create the room. Check your connection and try again.";
