@@ -1,16 +1,17 @@
 import { getGuestSession, sdk } from "./groupAuth.js";
 
 export async function createRoom(code, expectedCount) {
-    const [{ app, user }, { doc, getFirestore, serverTimestamp, setDoc }] = await Promise.all([
+    const [{ app, user }, { doc, getFirestore, serverTimestamp, writeBatch }] = await Promise.all([
         getGuestSession(),
         import(sdk + "firebase-firestore.js"),
     ]);
-    const room = doc(getFirestore(app), "rooms", code);
-    await setDoc(room, {
-        hostUid: user.uid,
-        expectedCount,
-        createdAt: serverTimestamp(),
-    });
+    const database = getFirestore(app);
+    const room = doc(database, "rooms", code);
+    const batch = writeBatch(database);
+    batch.set(room, { hostUid: user.uid, expectedCount, createdAt: serverTimestamp() });
+    batch.set(doc(room, "meta", "capacity"), { limit: expectedCount, count: 1 });
+    batch.set(doc(room, "members", user.uid), { joinedAt: serverTimestamp() });
+    await batch.commit();
 }
 
 export async function joinRoom(code) {
@@ -20,11 +21,19 @@ export async function joinRoom(code) {
     ]);
     const database = getFirestore(app);
     const member = doc(database, "rooms", code, "members", user.uid);
+    const capacity = doc(database, "rooms", code, "meta", "capacity");
     await runTransaction(database, async transaction => {
-        const existing = await transaction.get(member);
-        if (!existing.exists()) {
-            transaction.set(member, { joinedAt: serverTimestamp() });
+        if ((await transaction.get(member)).exists()) return;
+
+        const capacitySnapshot = await transaction.get(capacity);
+        if (capacitySnapshot.exists()) {
+            const { limit, count } = capacitySnapshot.data();
+            if (count >= limit) {
+                throw Object.assign(new Error("The room is full."), { code: "room-full" });
+            }
+            transaction.update(capacity, { count: count + 1 });
         }
+        transaction.set(member, { joinedAt: serverTimestamp() });
     });
 }
 

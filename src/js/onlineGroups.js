@@ -152,8 +152,10 @@ export function setupOnlineGroups(section) {
             const { joinRoom } = await import("./groupRooms.js");
             await joinRoom(code);
             await showRoom(code, false);
-        } catch {
-            status.textContent = "Could not join this room. Check the invitation and try again.";
+        } catch (error) {
+            status.textContent = error.code === "room-full"
+                ? "This room is full."
+                : "Could not join this room. Check the invitation and try again.";
         } finally {
             joining = false;
             createButton.disabled = false;
