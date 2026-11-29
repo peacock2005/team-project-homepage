@@ -468,22 +468,19 @@ header h1 {
   justify-items: start;
 }
 
-.online-groups_preferences fieldset {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.online-groups_preferences fieldset,
+.online-groups_preferences .divider {
+  min-inline-size: 0;
+  inline-size: 100%;
 }
 
-.online-groups_preferences fieldset label:not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-inline-end: 0.75rem;
+.online-groups_preferences .content-warning-options summary {
+  color: inherit;
+  font-weight: inherit;
 }
 
-.online-groups_preferences input[type="checkbox"] {
-  accent-color: var(--accent);
+.online-groups_preferences [data-trigger-search] {
+  max-inline-size: 100%;
 }
 
 .solo-recommendations_button {

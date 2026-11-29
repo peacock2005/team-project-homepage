@@ -406,17 +406,20 @@
               <p></p>
               <label>Invite link <input type="url" readonly /></label>
               <form class="online-groups_preferences">
-                <fieldset>
-                  <legend>Triggers to avoid</legend>
-                  <label>Search triggers <input type="search" data-trigger-search /></label>
-                  <div data-trigger-options></div>
+                <fieldset class="genre-section">
+                  <legend class="genre-section_title">Genre</legend>
+                  <p class="genre-section_instruction">Select multiple</p>
+                  <div class="genre-options" data-genre-options></div>
                 </fieldset>
-                <fieldset>
-                  <legend>Preferred genres</legend>
-                  <details>
-                    <summary>Browse movie genres</summary>
-                    <div data-genre-options></div>
-                  </details>
+                <hr class="divider" data-preferences-divider />
+                <fieldset class="content-warning-section">
+                  <legend class="content-warning-section_title">Content warnings</legend>
+                  <p class="content-warning-section_instruction">
+                    Select what you want to avoid.<br />
+                    Movies with a reported or unconfirmed warning are excluded.
+                  </p>
+                  <label>Search triggers <input type="search" data-trigger-search /></label>
+                  <div class="content-warning-options" data-trigger-options></div>
                 </fieldset>
                 <button type="submit" class="search-bar_button">Done choosing</button>
                 <button type="button" class="search-bar_button" data-edit-choices hidden>Edit choices</button>

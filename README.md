@@ -24,16 +24,28 @@ Frame Check helps people find movies by title, get individual recommendations, a
 3. Submitting closes the filter panel and keeps the selected filters available for the next search. Title search shows up to 20 results per TMDB page. **Load more** appends the next page using the same filters. A page may add fewer than 20 movies if filters exclude results or if titles are already displayed. When a page has no matches, **Load more** stays available if there are more pages.
 4. Search cards open movie details. A movie whose poster is unavailable shows **No poster available**. Select **FRAME CHECK** to return home and open **Group recommendations**.
 
-Title search with content warnings checks up to 12 candidates per TMDB page. Personal recommendations use the same movie selection rules as group recommendations below.
+Title search with content warnings checks up to 12 candidates per TMDB page. Personal recommendations use the shared movie selection rules below.
 
-## Group recommendation rules
+## Personal and group recommendation algorithm
 
-- The room creator sets the total number of participants (2–30, including the creator). Everyone submits before results are shown. Participants can edit their own submission until the result is finalized.
-- Selected movie genres are combined across participants. A movie can match any selected genre. If everyone leaves genres blank, the search has no genre restriction.
-- Selected content warnings are combined across participants. The server looks up each candidate by TMDB ID in DoesTheDogDie (DDD). A candidate passes only if DDD has a negative report and no positive report for every selected warning. Missing reports and unmatched titles are treated as unknown and excluded when a warning filter applies.
-- With content warnings selected, the server checks the first eight TMDB candidates by popularity, then up to four more if fewer than five pass. Without content warnings, it takes the first five directly. Fewer candidates or an empty result are possible. An upstream API failure reports a retryable error.
-- Firestore stores one finalized result per room. Reopening the invite returns that result. Participants see the same titles, genres, and available posters. Individual selections stay private, and changes are blocked after finalization.
-- Previously finalized demo rooms still display their stored results. Use a new room to test the live movie catalog or to replace older demo warning selections.
+Both modes use the same rule-based movie selection and preserve TMDB popularity order. The input is one person's selections for personal recommendations and the combined selections of all participants for group recommendations.
+
+| Rule | Personal recommendations | Group recommendations |
+| --- | --- | --- |
+| Genres | Match any genre you select | Match any genre selected by at least one participant |
+| Content warnings | Apply every warning you choose to avoid | Apply every warning chosen by at least one participant |
+
+1. **Build the candidate list.** Use TMDB Discover in descending popularity order. Apply the selected genres as an OR filter. If no genre is selected, fetch candidates without a genre restriction.
+2. **Check content warnings.** If no warning is selected, return the first five candidates. Otherwise, match candidates to DoesTheDogDie (DDD) by TMDB movie ID. For each selected warning, require at least one report of absence and zero reports of presence. A positive report takes precedence when reports conflict. An unmatched title, a missing warning entry, or an entry without a usable vote is treated as unknown. A candidate with any selected warning reported or unknown is excluded.
+3. **Limit the checks and select results.** Check up to the first eight candidates. If fewer than five pass, check up to four more from the same list. Return up to five passing movies in their original popularity order, including titles, genres, and available posters. An empty list means none of the checked candidates met the conditions. A provider error leaves the request retryable, and the group result is finalized only after the lookup succeeds.
+
+For example, if one guest chooses Drama and another chooses Comedy and avoids `a dog dies`, the group can receive either genre. Each recommended title must have a DDD report that no dog dies and no report that one does. A title with unknown data for that warning is excluded.
+
+### Group submissions and results
+
+- The creator sets the total number of participants (2–30, including the creator). Results are calculated once the expected number of participants has submitted. Each participant can update their own choices until a result is finalized.
+- Firestore stores one finalized list per room. All participants receive the same list and order, including after reopening the invitation. Individual selections stay private.
+- Previously finalized demo rooms keep their stored results. Use a new room to test the live catalog or replace legacy demo warnings.
 
 ## Open-source software and external services
 
@@ -48,7 +60,7 @@ Frame Check stores room data in the managed [Cloud Firestore](https://firebase.g
 ## Test with two guests
 
 1. Open **Group recommendations** in a regular browser window and create a two-person room. Open the invitation link in a private window on the same PC to join as a second guest.
-2. In the first window, open **Browse movie genres**, select **Drama**, and choose **Done choosing**. Confirm that `1/2 submitted` appears.
+2. In the first window, select **Drama** under **Genre**, and choose **Done choosing**. Confirm that `1/2 submitted` appears.
 3. Reopen the invitation in the first window, click **Edit choices**, and confirm the saved option is selected. Submit it again before the other guest finishes.
 4. Submit in the second window and wait for results to appear automatically in the first. Confirm both display the same real movies in the same order, then reload an invitation and check that the result persists.
 5. In a new room, search for a DDD warning such as `a dog dies` and select it. Submit from both windows. Confirm both show the same filtered list or the same empty-result message.

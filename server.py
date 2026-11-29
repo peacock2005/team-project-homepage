@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -147,13 +148,17 @@ def load_group_options():
     }
 
 
-def movie_passes_warnings(tmdb_id, avoided, ddd_key):
+@lru_cache(maxsize=256)
+def reported_absent_warnings(tmdb_id, ddd_key, cache_window):
     trigger_data = lookup_movie_triggers(tmdb_id, ddd_key)
-    reported_absent = {
+    return frozenset(
         str(topic["topicId"]) for topic in trigger_data["triggers"]
         if topic["status"] == "not_reported"
-    }
-    return avoided <= reported_absent
+    )
+
+
+def movie_passes_warnings(tmdb_id, avoided, ddd_key):
+    return avoided <= reported_absent_warnings(tmdb_id, ddd_key, int(monotonic() // 300))
 
 
 def discover_group_movies(choices):
@@ -385,7 +390,15 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         except GroupResultError as error:
             self.send_json(error.status, {"error": str(error)}, no_store=True)
             return
-        except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+        except HTTPError as error:
+            self.log_error("Group movie provider HTTP %d (%s)", error.code, urlparse(error.url).hostname)
+            if error.code == 429:
+                self.send_json(429, {"error": "Movie data is temporarily rate limited. Wait a minute before checking again."}, no_store=True)
+                return
+            self.send_json(502, {"error": "Could not retrieve movie data."}, no_store=True)
+            return
+        except (URLError, TimeoutError, ValueError, KeyError, TypeError) as error:
+            self.log_error("Group movie data error: %s", type(error).__name__)
             self.send_json(502, {"error": "Could not retrieve movie data."}, no_store=True)
             return
         self.send_json(200, result, no_store=True)

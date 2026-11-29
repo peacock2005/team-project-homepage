@@ -68,6 +68,6 @@ export async function loadRoomResult(code, signal) {
         signal,
     });
     if (response.status === 409) return { state: "legacy" };
-    if (!response.ok) throw new Error("Group results unavailable.");
+    if (!response.ok) throw Object.assign(new Error("Group results unavailable."), { status: response.status });
     return response.json();
 }

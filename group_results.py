@@ -1,5 +1,7 @@
 import json
 import os
+from contextlib import nullcontext
+from threading import Lock
 from functools import lru_cache
 from pathlib import Path
 
@@ -7,6 +9,10 @@ from group_candidates import group_candidates
 
 
 CATALOG = Path(__file__).resolve().parent / "src" / "data" / "recommendationMovies.json"
+
+
+# Keep simultaneous checks for one room from repeating the external movie lookup.
+RESULT_LOCKS = tuple(Lock() for _ in range(64))
 
 
 class GroupResultError(Exception):
@@ -113,10 +119,12 @@ def run_group_transaction(code, token, operation, *args):
         app, database = firebase_services()
         uid = auth.verify_id_token(token, app=app)["uid"]
         finalize = transactional(operation)
-        try:
-            return finalize(database.transaction(), database, code, uid, *args)
-        except AlreadyExists:
-            return finalize(database.transaction(), database, code, uid, *args)
+        lock = RESULT_LOCKS[hash(code) % len(RESULT_LOCKS)] if operation is read_or_finalize_group_result else nullcontext()
+        with lock:
+            try:
+                return finalize(database.transaction(), database, code, uid, *args)
+            except AlreadyExists:
+                return finalize(database.transaction(), database, code, uid, *args)
     except auth.CertificateFetchError:
         raise GroupResultError(503, "Group results are temporarily unavailable.") from None
     except (auth.InvalidIdTokenError, auth.ExpiredIdTokenError):
