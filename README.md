@@ -41,6 +41,12 @@ Both modes use the same rule-based movie selection and preserve TMDB popularity 
 
 For example, if one guest chooses Drama and another chooses Comedy and avoids `a dog dies`, the group can receive either genre. Each recommended title must have a DDD report that no dog dies and no report that one does. A title with unknown data for that warning is excluded.
 
+### Recommendation limits
+
+DDD relies on viewer reports. Coverage varies by movie and by warning. A vote that a scene is absent is evidence from a viewer, and the scene may still occur. A movie can have reports for one warning and lack information for another. Selecting several warnings can therefore exclude movies even when nobody has reported the scenes the group wants to avoid.
+
+To keep API calls bounded, a recommendation request with warnings checks at most 12 popular candidates and displays up to five matches. A result of two means two of the checked movies qualified. A result of zero means none qualified in that batch. Other movies farther down the TMDB list may still qualify. **Load more** is currently available for title searches only.
+
 ### Where the filters and reports come from
 
 - The browser loads available filters from `/api/group-options`. The server gets genres from TMDB, trigger IDs and names from DDD's `topics`, and category names from `topiccategories`. The UI groups triggers by category ID and matches searches against their display names. Selections are submitted as IDs, such as `153` for `a dog dies`. API keys stay on the server.
@@ -52,6 +58,16 @@ For example, if one guest chooses Drama and another chooses Comedy and avoids `a
 - The creator sets the total number of participants (2–30, including the creator). Results are calculated once the expected number of participants has submitted. Each participant can update their own choices until a result is finalized.
 - Firestore stores one finalized list per room. All participants receive the same list and order, including after reopening the invitation. Select a recommended title to open its movie details. Individual selections stay private.
 - Previously finalized demo rooms keep their stored results. Use a new room to test the live catalog or replace legacy demo warnings.
+
+After submitting, keep the room open. Every participant’s screen checks for results automatically, including the screen of the person who submitted first. Both guests can wait without pressing **Check results**.
+
+| Message on screen | What to do |
+| --- | --- |
+| `1/2 submitted` | Wait for the other guest to submit. |
+| `Checking submissions and searching for group recommendations…` | Wait while the server checks submissions and looks up movies. Checking content warnings can take time. |
+| `Checking again automatically in … seconds` or `Checking again in … seconds` | Leave the page open. For a rate limit (HTTP 429), the page waits for the displayed interval. For temporary errors (502, 503, 504), it retries after 5 seconds and then after 10 seconds if needed. |
+| `Could not load group recommendations. Check again to retry.` | Press **Check results** once. This retries the lookup using the choices already submitted. |
+| `No movies match the group’s choices.` | The lookup finished successfully. None of the checked movies passed all the group’s filters. |
 
 ## Open-source software and external services
 
