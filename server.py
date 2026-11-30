@@ -3,9 +3,12 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as HTTPServer
+from threading import BoundedSemaphore, Lock
+from email.utils import parsedate_to_datetime
+from math import ceil
 from pathlib import Path
-from time import monotonic
+from time import monotonic, time
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -14,6 +17,19 @@ from group_results import GroupResultError, get_group_result, save_group_choices
 
 PROJECT_DIR = Path(__file__).resolve().parent
 ENV_FILE = PROJECT_DIR / ".env.local"
+DDD_REQUEST_SLOTS = BoundedSemaphore(4)
+DDD_LIMIT_LOCK = Lock()
+ddd_retry_at = 0.0
+
+
+def retry_seconds(headers):
+    value = (headers or {}).get("Retry-After", "").strip()
+    if value.isascii() and value.isdecimal() and len(value) <= 9:
+        return max(1, int(value))
+    try:
+        return max(1, ceil(parsedate_to_datetime(value).timestamp() - time()))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 60
 
 
 def load_api_key(key_name="TMDB_API_KEY"):
@@ -34,12 +50,24 @@ def load_api_key(key_name="TMDB_API_KEY"):
 
 
 def get_ddd_json(path, api_key):
+    global ddd_retry_at
     request = Request(
         f"https://www.doesthedogdie.com/api/v3/{path}",
         headers={"X-API-KEY": api_key, "Accept": "application/json"},
     )
-    with urlopen(request, timeout=10) as response:
-        return json.load(response)
+    with DDD_REQUEST_SLOTS:
+        with DDD_LIMIT_LOCK:
+            remaining = ceil(ddd_retry_at - monotonic())
+        if remaining > 0:
+            raise HTTPError(request.full_url, 429, "Rate limited", {"Retry-After": str(remaining)}, None)
+        try:
+            with urlopen(request, timeout=10) as response:
+                return json.load(response)
+        except HTTPError as error:
+            if error.code == 429:
+                with DDD_LIMIT_LOCK:
+                    ddd_retry_at = max(ddd_retry_at, monotonic() + retry_seconds(error.headers))
+            raise
 
 
 def lookup_movie_triggers(tmdb_id, api_key):
@@ -348,6 +376,7 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             },
         )
 
+        provider = "TMDB"
         try:
             with urlopen(request, timeout=10) as response:
                 data = json.load(response)
@@ -355,15 +384,16 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             if genres:
                 movies = [movie for movie in movies if genres.intersection(map(str, movie.get("genre_ids", [])))]
             if avoided:
+                provider = "DoesTheDogDie"
                 with ThreadPoolExecutor(max_workers=4) as workers:
                     candidates = movies[:12]
                     matches = workers.map(lambda movie: movie_passes_warnings(movie["id"], avoided, ddd_key), candidates)
                     movies = [movie for movie, matches_warnings in zip(candidates, matches) if matches_warnings]
             self.send_json(200, {**data, "results": movies})
         except HTTPError as error:
-            self.send_json(502, {"error": f"TMDB request failed: HTTP {error.code}."})
+            self.send_json(502, {"error": f"{provider} request failed: HTTP {error.code}."})
         except (URLError, TimeoutError, ValueError, KeyError, TypeError):
-            self.send_json(502, {"error": "Could not retrieve movie data from TMDB."})
+            self.send_json(502, {"error": f"Could not retrieve movie data from {provider}."})
 
     def read_movie_choices(self):
         length = self.headers.get("Content-Length", "")
@@ -377,7 +407,7 @@ class FramecheckHandler(BaseHTTPRequestHandler):
     def solo_recommendations(self):
         try:
             choices = self.read_movie_choices()
-            validate_movie_choices(choices, load_group_options())
+            validate_movie_choices(choices, load_group_options)
             movies = discover_group_movies({"solo": choices})
         except GroupResultError as error:
             self.send_json(error.status, {"error": str(error)}, no_store=True)
@@ -419,7 +449,8 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         except HTTPError as error:
             self.log_error("Group movie provider HTTP %d (%s)", error.code, urlparse(error.url).hostname)
             if error.code == 429:
-                self.send_json(429, {"error": "Movie data is temporarily rate limited. Wait a minute before checking again."}, no_store=True)
+                self.send_json(429, {"error": "Movie data is temporarily rate limited.",
+                                     "retryAfter": retry_seconds(error.headers)}, no_store=True)
                 return
             self.send_json(502, {"error": "Could not retrieve movie data."}, no_store=True)
             return

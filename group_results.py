@@ -32,6 +32,9 @@ def firebase_services():
     return app, firestore.client(app)
 
 
+FIREBASE_INIT_LOCK = Lock()
+
+
 def read_or_finalize_group_result(transaction, database, code, uid, discover=None):
     room = database.collection("rooms").document(code)
     settings = room.get(transaction=transaction, timeout=10).to_dict() or {}
@@ -75,15 +78,19 @@ def read_or_finalize_group_result(transaction, database, code, uid, discover=Non
     return result
 
 
-def validate_movie_choices(choices, options):
+def validate_movie_choices(choices, options_provider):
     if not isinstance(choices, dict) or choices.keys() != {"genres", "avoidedTriggers"}:
         raise GroupResultError(400, "Invalid choices.")
+    for values in choices.values():
+        if (not isinstance(values, list)
+                or any(not isinstance(value, str) or not value.isascii() or not value.isdecimal() for value in values)
+                or len(set(values)) != len(values)):
+            raise GroupResultError(400, "Invalid choices.")
+    options = options_provider()
     for field, option_key in (("genres", "genres"), ("avoidedTriggers", "triggers")):
         values = choices[field]
         allowed = {str(item["id"]) for item in options[option_key]}
-        if (not isinstance(values, list) or len(values) > len(allowed)
-                or any(type(value) is not str or value not in allowed for value in values)
-                or len(set(values)) != len(values)):
+        if not allowed.issuperset(values):
             raise GroupResultError(400, "Invalid choices.")
 
 
@@ -93,7 +100,7 @@ def write_group_choices(transaction, database, code, uid, choices, options_provi
         raise GroupResultError(403, "You must be a room participant.")
     if room.collection("meta").document("result").get(transaction=transaction, timeout=10).exists:
         raise GroupResultError(409, "Group results have already been finalized.")
-    validate_movie_choices(choices, options_provider())
+    validate_movie_choices(choices, options_provider)
     transaction.set(room.collection("preferences").document(uid), {**choices, "catalog": "live"})
     return {"saved": True}
 
@@ -116,7 +123,8 @@ def run_group_transaction(code, token, operation, *args):
         raise GroupResultError(503, "Group results are not configured.") from None
 
     try:
-        app, database = firebase_services()
+        with FIREBASE_INIT_LOCK:
+            app, database = firebase_services()
         uid = auth.verify_id_token(token, app=app)["uid"]
         finalize = transactional(operation)
         lock = RESULT_LOCKS[hash(code) % len(RESULT_LOCKS)] if operation is read_or_finalize_group_result else nullcontext()

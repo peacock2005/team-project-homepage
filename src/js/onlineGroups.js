@@ -117,6 +117,7 @@ export function setupOnlineGroups(section) {
     let resultRequest;
     let resultTimer;
     let resultDelay = 5000;
+    let temporaryFailures = 0;
     const resultPanel = room.querySelector(".online-groups_results");
     const resultStatus = resultPanel.querySelector("[role=status]");
     const resultList = resultPanel.querySelector("ul");
@@ -135,7 +136,10 @@ export function setupOnlineGroups(section) {
 
     async function refreshResults(code, automatic = false) {
         clearTimeout(resultTimer);
-        if (!automatic) resultDelay = 5000;
+        if (!automatic) {
+            resultDelay = 5000;
+            temporaryFailures = 0;
+        }
         resultRequest?.abort();
         const request = new AbortController();
         resultRequest = request;
@@ -146,6 +150,7 @@ export function setupOnlineGroups(section) {
             const { loadRoomResult } = await import("./groupRooms.js");
             const result = await loadRoomResult(code, request.signal);
             if (request.signal.aborted) return;
+            temporaryFailures = 0;
 
             if (result.state === "legacy") {
                 resultStatus.textContent = "Create a new room to use group recommendations.";
@@ -191,9 +196,16 @@ export function setupOnlineGroups(section) {
             preferences.hidden = true;
         } catch (error) {
             if (!request.signal.aborted) {
-                resultStatus.textContent = error.status === 429
-                    ? "Movie data is temporarily rate limited. Wait a minute before checking again."
-                    : "Could not load group recommendations. Check again to retry.";
+                if (error.status === 429) {
+                    resultStatus.textContent = `Movie data is temporarily rate limited. Checking again automatically in ${error.retryAfter} seconds.`;
+                    resultTimer = setTimeout(() => void refreshResults(code, true), Math.min(error.retryAfter * 1000, 2147483647));
+                } else if ([502, 503, 504].includes(error.status) && temporaryFailures < 2) {
+                    const seconds = ++temporaryFailures * 5;
+                    resultStatus.textContent = `Group recommendations are temporarily unavailable. Checking again in ${seconds} seconds.`;
+                    resultTimer = setTimeout(() => void refreshResults(code, true), seconds * 1000);
+                } else {
+                    resultStatus.textContent = "Could not load group recommendations. Check again to retry.";
+                }
             }
         } finally {
             if (!request.signal.aborted) refreshButton.disabled = false;

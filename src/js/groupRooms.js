@@ -68,6 +68,11 @@ export async function loadRoomResult(code, signal) {
         signal,
     });
     if (response.status === 409) return { state: "legacy" };
+    if (response.status === 429) {
+        const data = await response.json().catch(() => ({}));
+        const retryAfter = Number.isSafeInteger(data?.retryAfter) && data.retryAfter > 0 ? data.retryAfter : 60;
+        throw Object.assign(new Error("Movie data is rate limited."), { status: 429, retryAfter });
+    }
     if (!response.ok) throw Object.assign(new Error("Group results unavailable."), { status: response.status });
     return response.json();
 }
