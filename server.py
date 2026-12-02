@@ -487,32 +487,6 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             return
         self.send_json(200, result, no_store=True)
 
-    def do_POST(self):
-        parsed = urlparse(self.path)
-        if parsed.path != "/api/group-results":
-            self.send_json(404, {"error": "Not found."})
-            return
-        self.group_results(parsed.query)
-
-    def group_results(self, query_string):
-        code = parse_qs(query_string).get("code", [""])[0].strip().upper()
-        if not re.fullmatch(r"[A-HJ-NP-Z2-9]{8}", code):
-            self.send_json(400, {"error": "A valid room code is required."}, no_store=True)
-            return
-
-        auth_header = self.headers.get("Authorization", "").split()
-        if len(auth_header) != 2 or auth_header[0].lower() != "bearer":
-            self.send_json(401, {"error": "A valid guest session is required."}, no_store=True)
-            return
-
-        try:
-            result = get_group_result(code, auth_header[1])
-        except GroupResultError as error:
-            self.send_json(error.status, {"error": str(error)}, no_store=True)
-            return
-        self.send_json(200, result, no_store=True)
-
-
 if __name__ == "__main__":
     server = HTTPServer(("127.0.0.1", 8000), FramecheckHandler)
     print("Framecheck is running at http://127.0.0.1:8000")
