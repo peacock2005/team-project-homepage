@@ -21,7 +21,8 @@ export async function joinRoom(code) {
     ]);
     const database = getFirestore(app);
     const member = doc(database, "rooms", code, "members", user.uid);
-    const capacity = doc(database, "rooms", code, "meta", "capacity");
+
+  const capacity = doc(database, "rooms", code, "meta", "capacity");
     await runTransaction(database, async transaction => {
         if ((await transaction.get(member)).exists()) return;
 

@@ -12,3 +12,11 @@ export async function searchMovies(query) {
 
     return data.results;
 }
+export async function getMovieTriggers(tmdbId, signal) {
+    const params = new URLSearchParams({ tmdbId });
+    const response = await fetch(`/api/movie-triggers?${params}`, { signal });
+    if (!response.ok) {
+        throw new Error("Could not load movie triggers.");
+    }
+    return response.json();
+}
