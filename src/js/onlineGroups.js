@@ -37,8 +37,72 @@ export function setupOnlineGroups(section) {
     const choiceGroups = preferences.querySelectorAll("fieldset");
     const editButton = preferences.querySelector("[data-edit-choices]");
     const createButton = section.querySelector("[data-create-room]");
+    const groupSizeInput = section.querySelector("#group-size");
     const joinButton = joinForm.querySelector('button[type="submit"]');
     let preferencesReady = false;
+    let resultRequest;
+    const resultPanel = room.querySelector(".online-groups_results");
+    const resultStatus = resultPanel.querySelector("[role=status]");
+    const resultList = resultPanel.querySelector("ul");
+    const refreshButton = resultPanel.querySelector("[data-refresh-results]");
+
+    function resetResults() {
+        resultRequest?.abort();
+        resultPanel.hidden = true;
+        resultList.replaceChildren();
+        refreshButton.hidden = false;
+        refreshButton.disabled = false;
+    }
+
+    async function refreshResults(code) {
+        resultRequest?.abort();
+        const request = new AbortController();
+        resultRequest = request;
+        resultPanel.hidden = false;
+        refreshButton.disabled = true;
+        resultStatus.textContent = "Checking group recommendations…";
+        try {
+            const { loadRoomResult } = await import("./groupRooms.js");
+            const result = await loadRoomResult(code, request.signal);
+            if (request.signal.aborted) return;
+
+            if (result.state === "legacy") {
+                resultStatus.textContent = "Create a new room to use group recommendations.";
+                refreshButton.hidden = true;
+                return;
+            }
+            if (result.state === "waiting") {
+                resultStatus.textContent = `${result.submittedCount}/${result.expectedCount} submitted. Check again after everyone finishes.`;
+                return;
+            }
+            if (result.state !== "ready" || !Array.isArray(result.movies)) {
+                throw new Error("Unexpected group result.");
+            }
+
+            for (const movie of result.movies) {
+                const card = document.createElement("li");
+                const title = document.createElement("h3");
+                const genres = document.createElement("p");
+                title.textContent = movie.title;
+                genres.textContent = movie.genres.join(" · ");
+                card.append(title, genres);
+                resultList.append(card);
+            }
+            resultStatus.textContent = result.movies.length
+                ? `${result.movies.length} matching sample ${result.movies.length === 1 ? "movie" : "movies"}.`
+                : "No sample movies match the group’s choices.";
+            refreshButton.hidden = true;
+            preferences.hidden = true;
+        } catch {
+            if (!request.signal.aborted) {
+                resultStatus.textContent = "Could not load group recommendations. Check again to retry.";
+            }
+        } finally {
+            if (!request.signal.aborted) refreshButton.disabled = false;
+        }
+    }
+
+    refreshButton.addEventListener("click", () => void refreshResults(activeRoom));
 
     function showCompleted(completed) {
         for (const group of choiceGroups) group.hidden = completed;
@@ -47,6 +111,7 @@ export function setupOnlineGroups(section) {
     }
 
     editButton.addEventListener("click", () => {
+        resetResults();
         showCompleted(false);
         preferenceStatus.textContent = "";
         choiceFields[0].focus();
@@ -70,6 +135,7 @@ export function setupOnlineGroups(section) {
             showCompleted(true);
             preferenceStatus.textContent = "Your choices are submitted.";
             editButton.focus();
+            void refreshResults(code);
         } catch {
             preferenceStatus.textContent = "Could not submit your choices. Try again.";
         } finally {
@@ -80,6 +146,7 @@ export function setupOnlineGroups(section) {
     });
 
     async function showRoom(code, isHost) {
+        preferences.hidden = false;
         preferences.reset();
         showCompleted(false);
         preferencesReady = false;
@@ -112,20 +179,24 @@ export function setupOnlineGroups(section) {
             saveButton.disabled = false;
             showCompleted(Boolean(saved));
             preferenceStatus.textContent = saved ? "Your choices are submitted." : "";
+            if (saved) void refreshResults(code);
         } catch {
             preferenceStatus.textContent = "Could not load your choices. Reopen the invite to try again.";
         }
     }
 
     createButton.addEventListener("click", async () => {
+        if (!groupSizeInput.reportValidity()) return;
+        const expectedCount = groupSizeInput.valueAsNumber;
         createButton.disabled = true;
         joinButton.disabled = true;
+        resetResults();
         room.hidden = true;
         status.textContent = "Creating room…";
         try {
             const code = generateRoomCode();
             const { createRoom } = await import("./groupRooms.js");
-            await createRoom(code);
+            await createRoom(code, expectedCount);
             await showRoom(code, true);
         } catch {
             status.textContent = "Could not create the room. Check your connection and try again.";
@@ -143,14 +214,17 @@ export function setupOnlineGroups(section) {
         codeInput.value = code;
         createButton.disabled = true;
         joinButton.disabled = true;
+        resetResults();
         room.hidden = true;
         status.textContent = "Joining room…";
         try {
             const { joinRoom } = await import("./groupRooms.js");
             await joinRoom(code);
             await showRoom(code, false);
-        } catch {
-            status.textContent = "Could not join this room. Check the invitation and try again.";
+        } catch (error) {
+            status.textContent = error.code === "room-full"
+                ? "This room is full."
+                : "Could not join this room. Check the invitation and try again.";
         } finally {
             joining = false;
             createButton.disabled = false;

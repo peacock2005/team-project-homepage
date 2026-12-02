@@ -1,10 +1,13 @@
 import json
 import os
+import re
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
+
+from group_results import GroupResultError, get_group_result
 
 PROJECT_DIR = Path(__file__).resolve().parent
 ENV_FILE = PROJECT_DIR / ".env.local"
@@ -106,11 +109,13 @@ def lookup_movie_triggers(tmdb_id, api_key):
 
 
 class FramecheckHandler(BaseHTTPRequestHandler):
-    def send_json(self, status, data):
+    def send_json(self, status, data, *, no_store=False):
         body = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if no_store:
+            self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -228,6 +233,31 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(502, {"error": f"TMDB request failed: HTTP {error.code}."})
         except (URLError, TimeoutError, ValueError):
             self.send_json(502, {"error": "Could not retrieve movie data from TMDB."})
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/group-results":
+            self.send_json(404, {"error": "Not found."})
+            return
+        self.group_results(parsed.query)
+
+    def group_results(self, query_string):
+        code = parse_qs(query_string).get("code", [""])[0].strip().upper()
+        if not re.fullmatch(r"[A-HJ-NP-Z2-9]{8}", code):
+            self.send_json(400, {"error": "A valid room code is required."}, no_store=True)
+            return
+
+        auth_header = self.headers.get("Authorization", "").split()
+        if len(auth_header) != 2 or auth_header[0].lower() != "bearer":
+            self.send_json(401, {"error": "A valid guest session is required."}, no_store=True)
+            return
+
+        try:
+            result = get_group_result(code, auth_header[1])
+        except GroupResultError as error:
+            self.send_json(error.status, {"error": str(error)}, no_store=True)
+            return
+        self.send_json(200, result, no_store=True)
 
 
 if __name__ == "__main__":
