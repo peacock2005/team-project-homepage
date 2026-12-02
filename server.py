@@ -10,17 +10,99 @@ PROJECT_DIR = Path(__file__).resolve().parent
 ENV_FILE = PROJECT_DIR / ".env.local"
 
 
-def load_api_key():
+def load_api_key(key_name="TMDB_API_KEY"):
+    configured = os.environ.get(key_name, "").strip()
+    if configured:
+        return configured
+
     # Read the API key without exposing the configuration file.
     if not ENV_FILE.is_file():
         return ""
 
     for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():
         name, separator, value = line.partition("=")
-        if separator and name.strip() == "TMDB_API_KEY":
+        if separator and name.strip() == key_name:
             return value.strip().strip('"').strip("'")
 
     return ""
+
+
+def get_ddd_json(path, api_key):
+    request = Request(
+        f"https://www.doesthedogdie.com/api/v3/{path}",
+        headers={"X-API-KEY": api_key, "Accept": "application/json"},
+    )
+    with urlopen(request, timeout=10) as response:
+        return json.load(response)
+
+
+def lookup_movie_triggers(tmdb_id, api_key):
+    result = {
+        "tmdbId": tmdb_id,
+        "status": "unknown",
+        "triggers": [],
+        "source": {
+            "label": "Powered by DoesTheDogDie.com",
+            "url": "https://www.doesthedogdie.com",
+        },
+    }
+    items = get_ddd_json(f"items?{urlencode({'tmdb': tmdb_id})}", api_key)
+    if not isinstance(items, list):
+        raise ValueError("Unexpected DDD item search response")
+    matches = {
+        item["id"] for item in items
+        if isinstance(item, dict)
+        and item.get("tmdbId") == tmdb_id
+        and item.get("itemTypeName") == "Movie"
+        and type(item.get("id")) is int
+        and item["id"] > 0
+    }
+    if len(matches) != 1:
+        return result
+
+    item_id = next(iter(matches))
+    try:
+        item = get_ddd_json(f"items/{item_id}", api_key)
+    except HTTPError as error:
+        if error.code == 404:
+            return result
+        raise
+
+    if not isinstance(item, dict):
+        raise ValueError("Unexpected DDD item detail response")
+    if (
+        item.get("id") != item_id
+        or item.get("tmdbId") != tmdb_id
+        or item.get("itemTypeName") != "Movie"
+    ):
+        return result
+
+    stats = item.get("topicItemStats")
+    if not isinstance(stats, list):
+        return result
+
+    # A positive report takes priority over negative or unrated duplicates.
+    by_topic = {}
+    for topic in stats:
+        if not isinstance(topic, dict):
+            continue
+        topic_id, name = topic.get("topicId"), topic.get("topicName")
+        yes, no = topic.get("yesSum"), topic.get("noSum")
+        if type(topic_id) is not int or topic_id <= 0 or not isinstance(name, str) or not name.strip():
+            continue
+        if type(yes) is not int or type(no) is not int or min(yes, no) < 0:
+            continue
+
+        report = by_topic.setdefault(topic_id, {"topicId": topic_id, "name": name, "status": "unknown"})
+        if yes > 0:
+            report["status"] = "reported"
+        elif no > 0 and report["status"] == "unknown":
+            report["status"] = "not_reported"
+
+    result["triggers"] = list(by_topic.values())
+    if any(topic["status"] != "unknown" for topic in result["triggers"]):
+        result["status"] = "available"
+    return result
 
 
 class FramecheckHandler(BaseHTTPRequestHandler):
@@ -37,6 +119,10 @@ class FramecheckHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/search":
             self.search_movies(parsed.query)
+            return
+
+        if parsed.path == "/api/movie-triggers":
+            self.movie_triggers(parsed.query)
             return
 
         # Serve only the files needed by the application.
@@ -83,6 +169,31 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def movie_triggers(self, query_string):
+        tmdb_id = parse_qs(query_string).get("tmdbId", [""])[0].strip()
+        if not tmdb_id.isascii() or not tmdb_id.isdecimal() or len(tmdb_id) > 10 or int(tmdb_id) == 0:
+            self.send_json(400, {"error": "A positive TMDB movie ID is required."})
+            return
+
+        api_key = load_api_key("DDD_API")
+        if not api_key:
+            self.send_json(503, {"error": "Movie trigger lookup is not configured."})
+            return
+
+        try:
+            result = lookup_movie_triggers(int(tmdb_id), api_key)
+        except HTTPError as error:
+            if error.code == 429:
+                self.send_json(429, {"error": "Movie trigger lookup is temporarily rate limited."})
+            else:
+                self.send_json(502, {"error": "Could not retrieve movie trigger data."})
+            return
+        except (URLError, TimeoutError, ValueError):
+            self.send_json(502, {"error": "Could not retrieve movie trigger data."})
+            return
+
+        self.send_json(200, result)
 
     def search_movies(self, query_string):
         query = parse_qs(query_string).get("query", [""])[0].strip()

@@ -1,4 +1,39 @@
-import { searchMovies } from "./api.js";
+import { getMovieTriggers, searchMovies } from "./api.js";
+
+async function showMovieTriggers(section, movieId, signal) {
+    const status = section.querySelector("[role=status]");
+    try {
+        const data = await getMovieTriggers(movieId, signal);
+        if (data.status === "unknown") {
+            status.textContent = "Trigger information for this movie has not been confirmed yet.";
+            return;
+        }
+
+        const reported = data.triggers.filter(trigger => trigger.status === "reported");
+        status.textContent = reported.length
+            ? "The community has reported the following triggers."
+            : "There are no positive trigger reports in the available data.";
+        const source = document.createElement("a");
+        source.href = "https://www.doesthedogdie.com";
+        source.textContent = "Powered by DoesTheDogDie.com";
+        section.append(source);
+
+        if (reported.length) {
+            const list = document.createElement("ul");
+            for (const trigger of reported) {
+                const item = document.createElement("li");
+                item.textContent = trigger.name;
+                list.append(item);
+            }
+            section.insertBefore(list, source);
+        }
+    } catch {
+        if (!signal.aborted) {
+            status.textContent = "Could not load trigger information. Please try again.";
+        }
+    }
+}
+
 import { setupGroupSurvey } from "./groupSurvey.js";
 
 setupGroupSurvey(document.querySelector(".group-survey"));
@@ -106,15 +141,32 @@ async function startApp() {
                 const overview = document.createElement("p");
                 overview.textContent = movie.overview || "No overview available.";
 
-                content.append(dialogTitle, releaseDate, overview);
+                const triggers = document.createElement("section");
+                const triggerHeading = document.createElement("h3");
+                triggerHeading.textContent = "Content triggers";
+                const triggerStatus = document.createElement("p");
+                triggerStatus.setAttribute("role", "status");
+                triggerStatus.textContent = "Loading trigger information…";
+                triggers.append(triggerHeading, triggerStatus);
+
+                content.append(dialogTitle, releaseDate, overview, triggers);
                 dialog.prepend(closeButton);
                 dialog.appendChild(content);
                 document.body.appendChild(dialog);
 
                 closeButton.addEventListener("click", () => dialog.close());
-                dialog.addEventListener("close", () => dialog.remove());
+                const triggerRequest = new AbortController();
+                dialog.addEventListener("close", () => {
+                    triggerRequest.abort();
+                    dialog.remove();
+                });
 
                 dialog.showModal();
+                if (Number.isInteger(movie.id) && movie.id > 0) {
+                    void showMovieTriggers(triggers, movie.id, triggerRequest.signal);
+                } else {
+                    triggerStatus.textContent = "Trigger information for this movie has not been confirmed yet.";
+                }
             });
         });
     }
