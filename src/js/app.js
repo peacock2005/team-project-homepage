@@ -1,6 +1,6 @@
 import { showMovieDetails } from "./movieDetails.js";
 import { createMoviePoster } from "./moviePoster.js";
-import { searchMovies } from "./api.js";
+
 const initialView = document.documentElement.dataset.view;
 const inSearch = initialView === "home" || initialView === "search";
 const filterForm = document.querySelector("#filters-form");
@@ -9,6 +9,59 @@ if (inSearch) {
     const sidebar = document.querySelector("#filters");
     panel.append(sidebar);
 }
+
+import { getMovieTriggers, searchMovies } from "./api.js";
+
+async function showMovieTriggers(section, movieId, signal) {
+    const status = section.querySelector("[role=status]");
+    try {
+        const data = await getMovieTriggers(movieId, signal);
+        if (data.status === "unknown") {
+            status.textContent = "Trigger information for this movie has not been confirmed yet.";
+            return;
+        }
+
+        const reported = data.triggers.filter(trigger => trigger.status === "reported");
+        status.textContent = reported.length
+            ? "The community has reported the following triggers."
+            : "There are no positive trigger reports in the available data.";
+        const source = document.createElement("a");
+        source.href = "https://www.doesthedogdie.com";
+        source.textContent = "Powered by DoesTheDogDie.com";
+        section.append(source);
+
+        if (reported.length) {
+            const list = document.createElement("ul");
+            for (const trigger of reported) {
+                const item = document.createElement("li");
+                item.textContent = trigger.name;
+                list.append(item);
+            }
+            section.insertBefore(list, source);
+        }
+    } catch {
+        if (!signal.aborted) {
+            status.textContent = "Could not load trigger information. Please try again.";
+        }
+    }
+}
+
+import { setupGroupSurvey } from "./groupSurvey.js";
+
+setupGroupSurvey(document.querySelector(".group-survey"));
+// Open the filters on wider screens and collapse them on small screens.
+const filtersPanel = document.querySelector(".filters-panel");
+const smallScreen = window.matchMedia("(max-width: 767px)");
+
+function updateFiltersPanel(event) {
+    if (!filtersPanel) return;
+
+    filtersPanel.open = document.documentElement.dataset.view === "solo" || !event.matches;
+}
+
+updateFiltersPanel(smallScreen);
+smallScreen.addEventListener("change", updateFiltersPanel);
+
 
 async function startApp() {
     const searchInput = document.querySelector("#search-input");

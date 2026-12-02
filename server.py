@@ -256,6 +256,9 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api/group-options":
             self.group_options()
             return
+        if parsed.path == "/api/movie-triggers":
+            self.movie_triggers(parsed.query)
+            return
 
         # Serve only the files needed by the application.
         if parsed.path == "/":
@@ -334,6 +337,30 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(404 if error.code == 404 else 502, {"error": "Could not retrieve movie details."})
         except (URLError, TimeoutError, ValueError, AttributeError):
             self.send_json(502, {"error": "Could not retrieve movie details."})
+    def movie_triggers(self, query_string):
+        tmdb_id = parse_qs(query_string).get("tmdbId", [""])[0].strip()
+        if not tmdb_id.isascii() or not tmdb_id.isdecimal() or len(tmdb_id) > 10 or int(tmdb_id) == 0:
+            self.send_json(400, {"error": "A positive TMDB movie ID is required."})
+            return
+
+        api_key = load_api_key("DDD_API")
+        if not api_key:
+            self.send_json(503, {"error": "Movie trigger lookup is not configured."})
+            return
+
+        try:
+            result = lookup_movie_triggers(int(tmdb_id), api_key)
+        except HTTPError as error:
+            if error.code == 429:
+                self.send_json(429, {"error": "Movie trigger lookup is temporarily rate limited."})
+            else:
+                self.send_json(502, {"error": "Could not retrieve movie trigger data."})
+            return
+        except (URLError, TimeoutError, ValueError):
+            self.send_json(502, {"error": "Could not retrieve movie trigger data."})
+            return
+
+        self.send_json(200, result)
 
     def search_movies(self, query_string):
         params = parse_qs(query_string)
@@ -457,6 +484,31 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         except (URLError, TimeoutError, ValueError, KeyError, TypeError) as error:
             self.log_error("Group movie data error: %s", type(error).__name__)
             self.send_json(502, {"error": "Could not retrieve movie data."}, no_store=True)
+            return
+        self.send_json(200, result, no_store=True)
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/group-results":
+            self.send_json(404, {"error": "Not found."})
+            return
+        self.group_results(parsed.query)
+
+    def group_results(self, query_string):
+        code = parse_qs(query_string).get("code", [""])[0].strip().upper()
+        if not re.fullmatch(r"[A-HJ-NP-Z2-9]{8}", code):
+            self.send_json(400, {"error": "A valid room code is required."}, no_store=True)
+            return
+
+        auth_header = self.headers.get("Authorization", "").split()
+        if len(auth_header) != 2 or auth_header[0].lower() != "bearer":
+            self.send_json(401, {"error": "A valid guest session is required."}, no_store=True)
+            return
+
+        try:
+            result = get_group_result(code, auth_header[1])
+        except GroupResultError as error:
+            self.send_json(error.status, {"error": str(error)}, no_store=True)
             return
         self.send_json(200, result, no_store=True)
 
