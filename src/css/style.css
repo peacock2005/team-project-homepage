@@ -228,15 +228,17 @@ header h1 {
 }
 
 /* Movie details dialog */
+/* Movie details dialog */
 .movie-dialog {
   position: fixed;
-  width: min(90%, 600px);
-  max-height: 85vh;
-  padding: 1.5rem;
-  border: 1px solid #434856;
+  width: min(92%, 960px);
+  max-height: 90vh;
+  padding: 2rem;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: #1d2026;
-  color: #fff;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-body);
 }
 
 .movie-dialog::backdrop {
@@ -244,38 +246,228 @@ header h1 {
 }
 
 .movie-dialog_close {
-  display: block;
-  margin-left: auto;
-  padding: 0.25rem 0.6rem;
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 2.25rem;
+  height: 2.25rem;
   border: 0;
-  border-radius: 6px;
-  background: #30343c;
-  color: #fff;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
   font-size: 1.5rem;
+  line-height: 1;
   cursor: pointer;
 }
 
-.movie-dialog_close:focus-visible {
-  outline: 2px solid #80a0ff;
+.movie-dialog_close:hover {
+  background: var(--hover);
+}
+
+.movie-dialog_close:focus-visible,
+.movie-dialog a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.movie-dialog_hero {
+  display: grid;
+  grid-template-columns: minmax(160px, 260px) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
 }
 
 .movie-dialog_poster {
-  width: min(100%, 220px);
-  height: auto;
-  margin: 0 auto;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
   border-radius: 8px;
+  background: var(--surface);
 }
 
-.movie-dialog_content {
+.movie-dialog_poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.movie-dialog_info {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.movie-dialog_content h2 {
-  margin-bottom: 0.5rem;
+.movie-dialog_eyebrow {
+  margin: 0 0 0.5rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.movie-dialog_content p {
-  color: #d2d4d8;
+.movie-dialog_title {
+  margin: 0 2.5rem 0.25rem 0;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  line-height: 1.15;
+}
+
+.movie-dialog_original-title {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+}
+
+.movie-dialog_meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.movie-dialog_chip {
+  padding: 0.3rem 0.75rem;
+  border-radius: 4px;
+  background: var(--chip-background);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.movie-dialog_facts {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.movie-dialog_tagline {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.movie-dialog_overview {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+  line-height: 1.65;
+}
+
+.movie-dialog_credits {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.movie-dialog_credit-label {
+  color: var(--text);
+}
+
+/* Content guide */
+.movie-dialog_guide {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.movie-dialog_guide-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.movie-dialog_guide-title {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.movie-dialog_guide-count {
+  padding: 0.25rem 0.6rem;
+  border-radius: 4px;
+  background: rgb(123 156 255 / 15%);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.movie-dialog_guide-status {
+  margin: 0.5rem 0 1rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.movie-dialog_guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movie-dialog_guide-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.movie-dialog_guide-name {
+  font-weight: 600;
+}
+
+.movie-dialog_badge {
+  flex-shrink: 0;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.movie-dialog_badge--reported {
+  background: #3a3020;
+  color: #e3b964;
+}
+
+.movie-dialog_note {
+  margin: 1rem 0 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.movie-dialog_source {
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.movie-dialog_guide-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.movie-dialog_guide-votes {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.movie-dialog_badge--disputed {
+  background: var(--chip-background);
+  color: var(--text-muted);
+}
+
+.movie-dialog_disputed {
+  margin-top: 1rem;
+}
+
+.movie-dialog_disputed summary {
+  margin-bottom: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
 }
 
 /* Mobile layout */
@@ -359,27 +551,31 @@ header h1 {
 
   /* Make the movie dialog more compact on mobile. */
   .movie-dialog {
-    padding: 1rem;
+    width: 100%;
+    max-height: 92vh;
+    padding: 1.25rem;
+  }
+
+  .movie-dialog_hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
   }
 
   .movie-dialog_poster {
-    width: min(100%, 130px);
+    width: min(100%, 160px);
   }
 
-  .movie-dialog_content h2 {
-    margin: 0.75rem 0 0.4rem;
-    font-size: 1.1rem;
+  .movie-dialog_title {
+    font-size: 1.3rem;
   }
 
-  .movie-dialog_content p {
-    margin: 0.5rem 0;
-    font-size: 0.875rem;
-    line-height: 1.4;
+  .movie-dialog_overview {
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
 
-  .movie-dialog_close {
-    padding: 0.1rem 0.5rem;
-    font-size: 1.25rem;
+  .movie-dialog_guide-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
