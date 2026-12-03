@@ -412,10 +412,6 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Invalid search page."})
             return
 
-        if not query:
-            self.send_json(400, {"error": "A search query is required."})
-            return
-
         if any(not value.isascii() or not value.isdecimal() or len(value) > 10 for value in genres | avoided):
             self.send_json(400, {"error": "Invalid movie filters."})
             return
@@ -428,12 +424,13 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(500, {"error": "TMDB API key is not configured."})
             return
 
-        params = urlencode({
-            "query": query,
-            "language": "en-US",
-            "page": int(page),
-        })
-        url = f"https://api.themoviedb.org/3/search/movie?{params}"
+        # Without a search query, show popular movies (used on the home page).
+        if query:
+            params = urlencode({"query": query, "language": "en-US", "page": int(page)})
+            url = f"https://api.themoviedb.org/3/search/movie?{params}"
+        else:
+            params = urlencode({"language": "en-US", "page": int(page)})
+            url = f"https://api.themoviedb.org/3/movie/popular?{params}"
         request = Request(
             url,
             headers={

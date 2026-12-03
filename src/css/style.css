@@ -847,7 +847,7 @@ html:is([data-view="home"], [data-view="search"]) main {
   margin-top: clamp(2rem, 8vh, 4rem);
 }
 
-html[data-view="search"] .search-row_count {
+html:is([data-view="home"], [data-view="search"]) .search-row_count {
   margin: 1.5rem 0 0;
 }
 
@@ -855,7 +855,9 @@ html[data-view="group"] :is(.sidebar, #solo-recommendations),
 html:not([data-view="solo"]) .active-filters,
 html:is([data-view="solo"], [data-view="group"]) .search-row_filters,
 html:not([data-view="group"]) :is(#group-recommendations, .group-survey),
-html:not([data-view="search"])
+html:not([data-view="home"], [data-view="search"])
+  :is(.search-row_count, #movie-grid, .search-pagination),
+html[data-view="home"]:has(#solo-recommendations:not([hidden]))
   :is(.search-row_count, #movie-grid, .search-pagination),
 html:is([data-view="solo"], [data-view="group"]) .search-row {
   display: none;

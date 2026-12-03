@@ -34,6 +34,7 @@ async function startApp() {
     const searchForm = document.querySelector(".search-row");
     const movieGrid = document.querySelector("#movie-grid");
     const movieCount = document.querySelector(".search-row_number");
+    const resultsLabel = document.querySelector(".search-row_label");
     const soloResults = document.querySelector("#solo-recommendations");
     const more = document.querySelector("#search-load-more");
     const pageStatus = document.querySelector("#search-page-status");
@@ -108,7 +109,8 @@ async function startApp() {
         activeSearch = search;
         more.hidden = true;
         movieCount.textContent = "0";
-        movieGrid.textContent = "Searching…";
+        resultsLabel.textContent = search.query ? "Search results" : "Popular movies";
+        movieGrid.textContent = search.query ? "Searching…" : "Loading popular movies…";
         void loadPage(search, 1);
     }
 
@@ -155,9 +157,8 @@ async function startApp() {
         }
     }
 
-    // Wait for the user to enter a search query.
-    movieGrid.textContent = "Search for a movie by title.";
-    movieCount.textContent = "0";
+    // On the home page, show popular movies until the user searches.
+    if (initialView === "home") handleSearch({ genres: [], avoidedTriggers: [] });
 }
 
 startApp();
