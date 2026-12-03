@@ -21,8 +21,7 @@ export async function joinRoom(code) {
     ]);
     const database = getFirestore(app);
     const member = doc(database, "rooms", code, "members", user.uid);
-
-  const capacity = doc(database, "rooms", code, "meta", "capacity");
+    const capacity = doc(database, "rooms", code, "meta", "capacity");
     await runTransaction(database, async transaction => {
         if ((await transaction.get(member)).exists()) return;
 
@@ -39,11 +38,16 @@ export async function joinRoom(code) {
 }
 
 export async function saveRoomPreferences(code, preferences) {
-    const [{ app, user }, { doc, getFirestore, setDoc }] = await Promise.all([
-        getGuestSession(),
-        import(sdk + "firebase-firestore.js"),
-    ]);
-    await setDoc(doc(getFirestore(app), "rooms", code, "preferences", user.uid), preferences);
+    const { user } = await getGuestSession();
+    const response = await fetch(`/api/group-preferences?${new URLSearchParams({ code })}`, {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${await user.getIdToken()}`,
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify(preferences),
+    });
+    if (!response.ok) throw new Error("Could not save group choices.");
 }
 
 export async function loadRoomPreferences(code) {
@@ -64,6 +68,11 @@ export async function loadRoomResult(code, signal) {
         signal,
     });
     if (response.status === 409) return { state: "legacy" };
-    if (!response.ok) throw new Error("Group results unavailable.");
+    if (response.status === 429) {
+        const data = await response.json().catch(() => ({}));
+        const retryAfter = Number.isSafeInteger(data?.retryAfter) && data.retryAfter > 0 ? data.retryAfter : 60;
+        throw Object.assign(new Error("Movie data is rate limited."), { status: 429, retryAfter });
+    }
+    if (!response.ok) throw Object.assign(new Error("Group results unavailable."), { status: response.status });
     return response.json();
 }
