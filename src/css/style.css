@@ -28,7 +28,7 @@ video {
   min-height: 100vh;
   width: 100%;
   max-width: var(--container-max-width);
-  margin: 0 auto; 
+  margin: 0 auto;
 }
 
 .sidebar {
@@ -88,8 +88,7 @@ header h1 {
   margin-block-start: 0.5rem;
 }
 
-.search-row_filters .filters-panel_toggle,
-.search-row_filters .solo-recommendations_button {
+.search-row_filters .filters-panel_toggle {
   display: none;
 }
 
@@ -148,6 +147,20 @@ header h1 {
 .search-bar_button:hover {
   filter: brightness(1.08);
 }
+
+.buttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-block-start: 0.75rem;
+}
+
+.buttons-row > .search-row_filters,
+.buttons-row > .feature-navigation {
+  margin: 0;
+}
+
 /* Mobile-first movie grid */
 #movie-grid {
   display: grid;
@@ -542,7 +555,7 @@ header h1 {
     width: 100%;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
-  } 
+  }
 
   .movie-card_title {
     padding: 0.75rem;
@@ -736,8 +749,6 @@ header h1 {
 .feature-navigation a {
   display: inline-flex;
   align-items: center;
-  min-height: 2.5rem;
-  padding-inline: 0.875rem;
 }
 
 .feature-navigation a.search-bar_button {
@@ -760,7 +771,8 @@ html:not([data-view="solo"]) .app {
   margin-inline: auto;
 }
 
-html:is([data-view="home"], [data-view="search"]) :is(.search-row, .search-row_filters, .feature-navigation) {
+html:is([data-view="home"], [data-view="search"])
+  :is(.search-row, .buttons-row) {
   inline-size: min(100%, 42rem);
   margin-inline: auto;
 }
@@ -782,7 +794,8 @@ html[data-view="group"] :is(.sidebar, #solo-recommendations),
 html:not([data-view="solo"]) .active-filters,
 html:is([data-view="solo"], [data-view="group"]) .search-row_filters,
 html:not([data-view="group"]) :is(#group-recommendations, .group-survey),
-html:not([data-view="search"]) :is(.search-row_count, #movie-grid, .search-pagination),
+html:not([data-view="search"])
+  :is(.search-row_count, #movie-grid, .search-pagination),
 html:is([data-view="solo"], [data-view="group"]) .search-row {
   display: none;
 }

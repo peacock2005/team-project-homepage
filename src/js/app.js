@@ -34,7 +34,6 @@ async function startApp() {
     const searchForm = document.querySelector(".search-row");
     const movieGrid = document.querySelector("#movie-grid");
     const movieCount = document.querySelector(".search-row_number");
-    const searchButton = searchForm.querySelector("#search-button");
     const soloResults = document.querySelector("#solo-recommendations");
     const more = document.querySelector("#search-load-more");
     const pageStatus = document.querySelector("#search-page-status");
@@ -119,29 +118,18 @@ async function startApp() {
 
     if (inSearch) {
         const params = new URLSearchParams(window.location.search);
-        const updateButton = () => {
-            searchButton.textContent = searchInput.value.trim() ? "Search" : "Recommend for me";
-        };
         searchInput.value = params.get("q") ?? "";
-        updateButton();
-        searchInput.addEventListener("input", updateButton);
         searchForm.addEventListener("submit", event => {
             event.preventDefault();
-            document.querySelector(".search-row_filters").open = false;
             const query = searchInput.value.trim();
+            if (!query) {
+                searchInput.focus();
+                return;
+            }
+            document.querySelector(".search-row_filters").open = false;
             const data = new FormData(filterForm);
             const choices = { genres: data.getAll("genre"), avoidedTriggers: data.getAll("content-warning") };
             const url = new URL(window.location.href);
-            if (!query) {
-                activeSearch = undefined;
-                more.hidden = true;
-                pageStatus.textContent = "";
-                document.documentElement.dataset.view = "home";
-                url.search = "";
-                history.replaceState(null, "", url);
-                filterForm.requestSubmit();
-                return;
-            }
             soloResults.hidden = true;
             url.search = new URLSearchParams({ view: "search", q: query });
             for (const genre of choices.genres) url.searchParams.append("genre", genre);
@@ -149,6 +137,17 @@ async function startApp() {
             history.replaceState({ avoidedTriggers: choices.avoidedTriggers }, "", url);
             document.documentElement.dataset.view = "search";
             void handleSearch(choices);
+        });
+        // "Recommend for me" in the filter panel: leave the search results and show recommendations.
+        filterForm.addEventListener("submit", () => {
+            activeSearch = undefined;
+            more.hidden = true;
+            pageStatus.textContent = "";
+            document.querySelector(".search-row_filters").open = false;
+            document.documentElement.dataset.view = "home";
+            const url = new URL(window.location.href);
+            url.search = "";
+            history.replaceState(null, "", url);
         });
         if (initialView === "search" && searchInput.value.trim()) {
             void handleSearch({ genres: params.getAll("genre"), avoidedTriggers: history.state?.avoidedTriggers ?? [] });
