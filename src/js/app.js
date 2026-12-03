@@ -10,41 +10,7 @@ if (inSearch) {
     panel.append(sidebar);
 }
 
-import { getMovieTriggers, searchMovies } from "./api.js";
-
-async function showMovieTriggers(section, movieId, signal) {
-    const status = section.querySelector("[role=status]");
-    try {
-        const data = await getMovieTriggers(movieId, signal);
-        if (data.status === "unknown") {
-            status.textContent = "Trigger information for this movie has not been confirmed yet.";
-            return;
-        }
-
-        const reported = data.triggers.filter(trigger => trigger.status === "reported");
-        status.textContent = reported.length
-            ? "The community has reported the following triggers."
-            : "There are no positive trigger reports in the available data.";
-        const source = document.createElement("a");
-        source.href = "https://www.doesthedogdie.com";
-        source.textContent = "Powered by DoesTheDogDie.com";
-        section.append(source);
-
-        if (reported.length) {
-            const list = document.createElement("ul");
-            for (const trigger of reported) {
-                const item = document.createElement("li");
-                item.textContent = trigger.name;
-                list.append(item);
-            }
-            section.insertBefore(list, source);
-        }
-    } catch {
-        if (!signal.aborted) {
-            status.textContent = "Could not load trigger information. Please try again.";
-        }
-    }
-}
+import { getMovieTriggers, loadMovieDetails, searchMovies } from "./api.js";
 
 import { setupGroupSurvey } from "./groupSurvey.js";
 
@@ -96,7 +62,11 @@ async function startApp() {
             card.appendChild(openButton);
             movieGrid.appendChild(card);
 
-            openButton.addEventListener("click", () => showMovieDetails(movie));
+            openButton.addEventListener("click", () => showMovieDetails(
+                movie,
+                signal => loadMovieDetails(movie.id, signal),
+                signal => getMovieTriggers(movie.id, signal),
+            ));
         });
     }
 
