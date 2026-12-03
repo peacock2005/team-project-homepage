@@ -13,6 +13,27 @@ body {
   line-height: 1.5;
 }
 
+/* Bootstrap's reboot removes the top margin of paragraphs and the browser style
+   of search fields. Put back what the app relied on. */
+main p {
+  margin-block-start: 1em;
+}
+
+/* Bootstrap floats legends and makes them large. */
+legend {
+  float: none;
+  font-size: inherit;
+}
+
+input[type="search"]:not(.search-bar_input) {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--input-background);
+  color: var(--input-text);
+  font: inherit;
+}
+
 /* Fluid media */
 img,
 video {
@@ -47,14 +68,76 @@ main {
   margin-top: clamp(1rem, 3vw, 1.5rem);
 }
 
-/* Header */
-header h1 {
+/* Header: logo on the left, main navigation on the right, the same on every page. */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0 0 1rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.site-header h1 {
   margin: 0;
   line-height: 1;
   color: white;
   font-family: var(--font-heading);
-  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
   font-weight: 400;
+}
+
+.site-nav .navbar-nav {
+  gap: 0.25rem 1.5rem;
+}
+
+/* Extra .site-header so this wins over Bootstrap's .navbar-expand-md .navbar-nav .nav-link. */
+.site-header .site-nav .nav-link {
+  padding: 0.25rem 0;
+  border-block-end: 2px solid transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.site-nav .nav-link:hover {
+  color: var(--text);
+}
+
+.site-nav .nav-link:focus-visible,
+.site-header .navbar-toggler:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+/* Burger button below the md breakpoint (768px). */
+.site-header .navbar-toggler {
+  padding: 0.35rem 0.6rem;
+  border-color: var(--border);
+}
+
+.site-header .navbar-toggler:focus {
+  box-shadow: none;
+}
+
+@media (max-width: 767.98px) {
+  .site-nav .navbar-nav {
+    padding-block-start: 0.75rem;
+  }
+
+  .site-nav .nav-item {
+    align-self: flex-start;
+  }
+}
+
+/* Highlight the page the user is on. */
+html:is([data-view="home"], [data-view="search"]) .site-nav [data-nav="home"],
+html[data-view="group"] .site-nav [data-nav="group"],
+html:is([data-view="home"], [data-view="search"]) .site-nav [data-nav="home"]:hover,
+html[data-view="group"] .site-nav [data-nav="group"]:hover {
+  border-block-end-color: var(--accent);
+  color: var(--accent);
 }
 
 /* Search bar */
@@ -86,6 +169,8 @@ header h1 {
   max-height: none;
   overflow: visible;
   margin-block-start: 0.5rem;
+  padding-inline: 0;
+  border: 0;
 }
 
 .search-row_filters .filters-panel_toggle {
@@ -148,6 +233,10 @@ header h1 {
   filter: brightness(1.08);
 }
 
+.buttons-row > .search-row_filters {
+  margin: 0;
+}
+
 .buttons-row {
   display: flex;
   flex-wrap: wrap;
@@ -156,16 +245,14 @@ header h1 {
   margin-block-start: 0.75rem;
 }
 
-.buttons-row > .search-row_filters,
-.buttons-row > .feature-navigation {
-  margin: 0;
-}
+
 
 /* Mobile-first movie grid */
 #movie-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  margin-top: 0.75rem;
 }
 /* Two columns on tablets */
 @media (min-width: 768px) {
@@ -693,7 +780,6 @@ header h1 {
 }
 
 .solo-recommendations_button {
-  width: 100%;
   margin-block: 0.75rem;
 }
 
@@ -738,29 +824,7 @@ header h1 {
   font-size: 0.875rem;
 }
 
-.feature-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
-  margin-block-start: 1rem;
-}
-
-.feature-navigation a {
-  display: inline-flex;
-  align-items: center;
-}
-
-.feature-navigation a.search-bar_button {
-  text-decoration: none;
-}
-
-.feature-navigation a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-header h1 a {
+.site-header h1 a {
   color: inherit;
   text-decoration: none;
 }
@@ -777,19 +841,16 @@ html:is([data-view="home"], [data-view="search"])
   margin-inline: auto;
 }
 
-html:is([data-view="home"], [data-view="search"]) .feature-navigation {
-  justify-content: center;
+/* Same space above the search bar on the home page and on search results,
+   so the search bar stays in the same place. */
+html:is([data-view="home"], [data-view="search"]) main {
+  margin-top: clamp(2rem, 8vh, 4rem);
 }
 
-html[data-view="home"] header h1 {
-  text-align: center;
+html[data-view="search"] .search-row_count {
+  margin: 1.5rem 0 0;
 }
 
-html[data-view="home"]:has(#solo-recommendations[hidden]) .page {
-  padding-block-start: clamp(2rem, 16vh, 9rem);
-}
-
-html:not([data-view="home"]) .feature-navigation,
 html[data-view="group"] :is(.sidebar, #solo-recommendations),
 html:not([data-view="solo"]) .active-filters,
 html:is([data-view="solo"], [data-view="group"]) .search-row_filters,
