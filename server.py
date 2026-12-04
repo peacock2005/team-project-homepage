@@ -70,6 +70,41 @@ def get_ddd_json(path, api_key):
             raise
 
 
+def summarize_movie_details(data):
+    """Keep only the TMDB fields the movie details dialog shows."""
+    def names(rows, limit=None):
+        found = [row["name"] for row in rows or [] if isinstance(row, dict) and isinstance(row.get("name"), str)]
+        return found[:limit] if limit else found
+
+    credits = data.get("credits") or {}
+    directors = [
+        person for person in credits.get("crew") or []
+        if isinstance(person, dict) and person.get("job") == "Director"
+    ]
+    certification = ""
+    for country in (data.get("release_dates") or {}).get("results") or []:
+        if isinstance(country, dict) and country.get("iso_3166_1") == "US":
+            for release in country.get("release_dates") or []:
+                if isinstance(release, dict) and release.get("certification"):
+                    certification = release["certification"]
+                    break
+    runtime = data.get("runtime")
+    return {
+        "title": data.get("title"),
+        "original_title": data.get("original_title"),
+        "tagline": data.get("tagline"),
+        "release_date": data.get("release_date"),
+        "overview": data.get("overview"),
+        "poster_path": data.get("poster_path"),
+        "runtime": runtime if type(runtime) is int and runtime > 0 else None,
+        "genres": names(data.get("genres")),
+        "countries": names(data.get("production_countries"), 2),
+        "directors": names(directors, 2),
+        "cast": names(credits.get("cast"), 3),
+        "certification": certification,
+    }
+
+
 def lookup_movie_triggers(tmdb_id, api_key):
     result = {
         "tmdbId": tmdb_id,
@@ -127,7 +162,11 @@ def lookup_movie_triggers(tmdb_id, api_key):
         if type(yes) is not int or type(no) is not int or min(yes, no) < 0:
             continue
 
-        report = by_topic.setdefault(topic_id, {"topicId": topic_id, "name": name, "status": "unknown"})
+        report = by_topic.setdefault(
+            topic_id, {"topicId": topic_id, "name": name, "status": "unknown", "yes": 0, "no": 0}
+        )
+        report["yes"] += yes
+        report["no"] += no
         if yes > 0:
             report["status"] = "reported"
         elif no > 0 and report["status"] == "unknown":
@@ -326,13 +365,13 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(503, {"error": "Movie details are not configured."})
             return
         request = Request(
-            f"https://api.themoviedb.org/3/movie/{movie_id}?language=en-US",
+            f"https://api.themoviedb.org/3/movie/{movie_id}?language=en-US&append_to_response=credits,release_dates",
             headers={"Accept": "application/json", "Authorization": f"Bearer {key}"},
         )
         try:
             with urlopen(request, timeout=10) as response:
                 data = json.load(response)
-            self.send_json(200, {field: data.get(field) for field in ("release_date", "overview", "poster_path")})
+            self.send_json(200, summarize_movie_details(data))
         except HTTPError as error:
             self.send_json(404 if error.code == 404 else 502, {"error": "Could not retrieve movie details."})
         except (URLError, TimeoutError, ValueError, AttributeError):
@@ -373,10 +412,6 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Invalid search page."})
             return
 
-        if not query:
-            self.send_json(400, {"error": "A search query is required."})
-            return
-
         if any(not value.isascii() or not value.isdecimal() or len(value) > 10 for value in genres | avoided):
             self.send_json(400, {"error": "Invalid movie filters."})
             return
@@ -389,12 +424,13 @@ class FramecheckHandler(BaseHTTPRequestHandler):
             self.send_json(500, {"error": "TMDB API key is not configured."})
             return
 
-        params = urlencode({
-            "query": query,
-            "language": "en-US",
-            "page": int(page),
-        })
-        url = f"https://api.themoviedb.org/3/search/movie?{params}"
+        # Without a search query, show popular movies (used on the home page).
+        if query:
+            params = urlencode({"query": query, "language": "en-US", "page": int(page)})
+            url = f"https://api.themoviedb.org/3/search/movie?{params}"
+        else:
+            params = urlencode({"language": "en-US", "page": int(page)})
+            url = f"https://api.themoviedb.org/3/movie/popular?{params}"
         request = Request(
             url,
             headers={

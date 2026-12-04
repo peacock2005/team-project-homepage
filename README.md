@@ -19,10 +19,12 @@ Frame Check helps people find movies by title, get individual recommendations, a
 
 ## Search and personal recommendations
 
-1. On the home screen, expand **Filters** to choose from all 19 TMDB movie genres and search or browse DoesTheDogDie (DDD) content warnings. Filters are optional. Use **Reset** to clear your choices.
-2. Enter a title and select **Search** to see matching TMDB titles. With the title blank, select **Recommend for me** to get actual movie recommendations. Leaving both the title and filters blank returns up to five popular movies.
-3. Submitting closes the filter panel and keeps the selected filters available for the next search. Title search shows up to 20 results per TMDB page. **Load more** appends the next page using the same filters. A page may add fewer than 20 movies if filters exclude results or if titles are already displayed. When a page has no matches, **Load more** stays available if there are more pages.
-4. Search cards open movie details. A movie whose poster is unavailable shows **No poster available**. Select **FRAME CHECK** to return home and open **Group recommendations**.
+1. The home screen shows popular TMDB movies until you search. **Load more** appends the next page.
+2. Expand **Filters** to choose from all 19 TMDB movie genres and search or browse DoesTheDogDie (DDD) content warnings. Filters are optional. Use **Reset** to clear your choices.
+3. Enter a title and select **Search** to see matching TMDB titles. To get recommendations without a title, open **Filters** and select **Recommend for me**. With no filters selected, it returns up to five popular movies.
+4. Submitting closes the filter panel and keeps the selected filters available for the next search. Title search shows up to 20 results per TMDB page. **Load more** appends the next page using the same filters. A page may add fewer than 20 movies if filters exclude results or if titles are already displayed. When a page has no matches, **Load more** stays available if there are more pages.
+5. Movie cards open a details dialog with genres, runtime, age rating, director, cast and a content guide. The guide shows the DDD topics most voters reported for that movie. Topics with mostly "no" votes are collapsed under **Disputed**. A movie whose poster is unavailable shows **No poster available**.
+6. Use the navigation in the header to switch between **Search movies** and **Group recommendations**. On screens narrower than 768px, the navigation is behind the menu button.
 
 Title search with content warnings checks up to 12 candidates per TMDB page. Personal recommendations use the shared movie selection rules below.
 
@@ -30,9 +32,9 @@ Title search with content warnings checks up to 12 candidates per TMDB page. Per
 
 Both modes use the same rule-based movie selection and preserve TMDB popularity order. The input is one person's selections for personal recommendations and the combined selections of all participants for group recommendations.
 
-| Rule | Personal recommendations | Group recommendations |
-| --- | --- | --- |
-| Genres | Match any genre you select | Match any genre selected by at least one participant |
+| Rule             | Personal recommendations                | Group recommendations                                  |
+| ---------------- | --------------------------------------- | ------------------------------------------------------ |
+| Genres           | Match any genre you select              | Match any genre selected by at least one participant   |
 | Content warnings | Apply every warning you choose to avoid | Apply every warning chosen by at least one participant |
 
 1. **Build the candidate list.** Use TMDB Discover in descending popularity order. Apply the selected genres as an OR filter. If no genre is selected, fetch candidates without a genre restriction.
@@ -45,7 +47,7 @@ For example, if one guest chooses Drama and another chooses Comedy and avoids `a
 
 DDD relies on viewer reports. Coverage varies by movie and by warning. A vote that a scene is absent is evidence from a viewer, and the scene may still occur. A movie can have reports for one warning and lack information for another. Selecting several warnings can therefore exclude movies even when nobody has reported the scenes the group wants to avoid.
 
-To keep API calls bounded, a recommendation request with warnings checks at most 12 popular candidates and displays up to five matches. A result of two means two of the checked movies qualified. A result of zero means none qualified in that batch. Other movies farther down the TMDB list may still qualify. **Load more** is currently available for title searches only.
+To keep API calls bounded, a recommendation request with warnings checks at most 12 popular candidates and displays up to five matches. A result of two means two of the checked movies qualified. A result of zero means none qualified in that batch. Other movies farther down the TMDB list may still qualify. **Load more** is currently available for title searches and the popular movies on the home screen only.
 
 ### Where the filters and reports come from
 
@@ -61,21 +63,22 @@ To keep API calls bounded, a recommendation request with warnings checks at most
 
 After submitting, keep the room open. Every participant’s screen checks for results automatically, including the screen of the person who submitted first. Both guests can wait without pressing **Check results**.
 
-| Message on screen | What to do |
-| --- | --- |
-| `1/2 submitted` | Wait for the other guest to submit. |
-| `Checking submissions and searching for group recommendations…` | Wait while the server checks submissions and looks up movies. Checking content warnings can take time. |
+| Message on screen                                                            | What to do                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `1/2 submitted`                                                              | Wait for the other guest to submit.                                                                                                                                                                |
+| `Checking submissions and searching for group recommendations…`              | Wait while the server checks submissions and looks up movies. Checking content warnings can take time.                                                                                             |
 | `Checking again automatically in … seconds` or `Checking again in … seconds` | Leave the page open. For a rate limit (HTTP 429), the page waits for the displayed interval. For temporary errors (502, 503, 504), it retries after 5 seconds and then after 10 seconds if needed. |
-| `Could not load group recommendations. Check again to retry.` | Press **Check results** once. This retries the lookup using the choices already submitted. |
-| `No movies match the group’s choices.` | The lookup finished successfully. None of the checked movies passed all the group’s filters. |
+| `Could not load group recommendations. Check again to retry.`                | Press **Check results** once. This retries the lookup using the choices already submitted.                                                                                                         |
+| `No movies match the group’s choices.`                                       | The lookup finished successfully. None of the checked movies passed all the group’s filters.                                                                                                       |
 
 ## Open-source software and external services
 
-| Open-source component | Use in Frame Check | License |
-| --- | --- | --- |
-| Firebase JavaScript SDK | Guest sign-in and browser access to Firestore | [Apache 2.0](https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE) |
-| Firebase Admin Python SDK | Verify guest tokens and manage group results on the server | [Apache 2.0](https://github.com/firebase/firebase-admin-python/blob/master/LICENSE) |
-| Cloudflare cloudflared | Optional tool for sharing a temporary HTTPS demo | [Apache 2.0](https://github.com/cloudflare/cloudflared/blob/master/LICENSE) |
+| Open-source component     | Use in Frame Check                                                  | License                                                                             |
+| ------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Firebase JavaScript SDK   | Guest sign-in and browser access to Firestore                       | [Apache 2.0](https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE)         |
+| Firebase Admin Python SDK | Verify guest tokens and manage group results on the server          | [Apache 2.0](https://github.com/firebase/firebase-admin-python/blob/master/LICENSE) |
+| Cloudflare cloudflared    | Optional tool for sharing a temporary HTTPS demo                    | [Apache 2.0](https://github.com/cloudflare/cloudflared/blob/master/LICENSE)         |
+| Bootstrap                 | Collapsible navigation menu on small screens (loaded from jsDelivr) | [MIT](https://github.com/twbs/bootstrap/blob/main/LICENSE)                          |
 
 Frame Check stores room data in the managed [Cloud Firestore](https://firebase.google.com/docs/firestore) service. Movie metadata and posters come from [TMDB](https://www.themoviedb.org/), and content warning reports come from [DoesTheDogDie.com](https://www.doesthedogdie.com/). The services and their data are subject to their respective terms.
 
@@ -89,12 +92,12 @@ Frame Check stores room data in the managed [Cloud Firestore](https://firebase.g
 
 ## Demo checklist and troubleshooting
 
-| Check | Steps and expected result |
-| --- | --- |
-| Title search and details | Search for `Spirited Away` and open the matching movie card. The title and detail dialog should appear. |
-| Search pagination | Search for `a` and select **Load more**. An unfiltered page usually adds 20 cards and preserves the earlier results. A new search starts from page one. |
-| Personal recommendations | Clear the title, open **Filters**, choose **Drama**, then select **Recommend for me**. The results show up to five movies with titles and available posters. **Reset** clears the choices and recommendation results. |
-| Group recommendations | Return home. Use the two-guest procedure above and confirm the lists match after the last submission and after reload. |
+| Check                    | Steps and expected result                                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title search and details | Search for `Spirited Away` and open the matching movie card. The title and detail dialog should appear.                                                                                              |
+| Search pagination        | Search for `a` and select **Load more**. An unfiltered page usually adds 20 cards and preserves the earlier results. A new search starts from page one.                                              |
+| Personal recommendations | Open **Filters**, choose **Drama**, then select **Recommend for me**. The results show up to five movies with titles and available posters. **Reset** clears the choices and recommendation results. |
+| Group recommendations    | Select **Group recommendations** in the header. Use the two-guest procedure above and confirm the lists match after the last submission and after reload.                                            |
 
 - If the page fails to load, confirm the Python server is still running and use the port printed at startup. Restart the server after changing Python code.
 - If filters or movies fail to load, check the server's TMDB and DDD credentials. DDD can rate-limit requests during repeated tests. Try again later if that happens. A successful empty result is shown separately from an API failure.

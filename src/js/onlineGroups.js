@@ -1,4 +1,4 @@
-import { loadMovieDetails } from "./api.js";
+import { getMovieTriggers, loadMovieDetails } from "./api.js";
 import { showMovieDetails } from "./movieDetails.js";
 import { createMoviePoster } from "./moviePoster.js";
 
@@ -183,6 +183,7 @@ export function setupOnlineGroups(section) {
                 button.addEventListener("click", () => showMovieDetails(
                     { title: movie.title, poster_path: movie.posterPath },
                     result.catalog === "live" ? signal => loadMovieDetails(movie.id, signal) : undefined,
+                    result.catalog === "live" ? signal => getMovieTriggers(movie.id, signal) : undefined,
                 ));
                 card.append(button);
                 resultList.append(card);
