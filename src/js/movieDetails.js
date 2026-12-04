@@ -114,7 +114,13 @@ export function showMovieDetails(movie, loadDetails, loadTriggers) {
         guideCount.hidden = false;
         guideStatus.textContent = confirmed.length
             ? "A spoiler-light guide to help you decide. Most voters say this movie contains:"
-            : "Most voters say this movie has none of the reviewed topics.";
+            : "No reviewed warning received more yes than no votes.";
+
+        if (disputed.length) {
+            guideStatus.textContent += disputed.length === 1
+                ? " One warning has conflicting reports."
+                : ` ${disputed.length} warnings have conflicting reports.`;
+        }
 
         const addCard = (list, trigger, label, modifier) => {
             const card = element("li", "movie-dialog_guide-card");
@@ -130,7 +136,7 @@ export function showMovieDetails(movie, loadDetails, loadTriggers) {
 
         if (disputed.length) {
             const more = element("details", "movie-dialog_disputed");
-            more.append(element("summary", "", `${disputed.length} topics with mostly “no” votes`));
+            more.append(element("summary", "", `Conflicting reports (${disputed.length})`));
             const list = element("ul", "movie-dialog_guide-grid");
             list.setAttribute("role", "list");
             for (const trigger of disputed) addCard(list, trigger, "Disputed", "disputed");
