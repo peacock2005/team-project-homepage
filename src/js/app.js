@@ -22,7 +22,8 @@ const smallScreen = window.matchMedia("(max-width: 767px)");
 function updateFiltersPanel(event) {
     if (!filtersPanel) return;
 
-    filtersPanel.open = document.documentElement.dataset.view === "solo" || !event.matches;
+    // The outer Filters disclosure controls visibility on home and search.
+    filtersPanel.open = inSearch || document.documentElement.dataset.view === "solo" || !event.matches;
 }
 
 updateFiltersPanel(smallScreen);
