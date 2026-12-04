@@ -15,6 +15,8 @@ Frame Check helps people find movies by title, get individual recommendations, a
    python server.py
    ```
 
+   If `python server.py` does not work, try `python3 server.py` instead. The command depends on how Python is installed and configured on your system.
+
 5. Open [Frame Check on localhost](http://127.0.0.1:8000/). A localhost invitation works on the machine running the server. To join from separate devices, open the app from a shared server address before creating the room.
 
 ## Search and personal recommendations
