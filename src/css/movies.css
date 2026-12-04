@@ -248,3 +248,7 @@
   margin-block-start: 1rem;
   text-align: center;
 }
+
+.movie-card_button:is(:hover, :focus-visible) .movie-card_title {
+  text-decoration: underline;
+}

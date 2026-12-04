@@ -108,3 +108,7 @@
   color: var(--text-muted);
   font-size: 0.875rem;
 }
+
+.group-recommendation_movie:is(:hover, :focus-visible) .group-recommendation_title {
+  text-decoration: underline;
+}

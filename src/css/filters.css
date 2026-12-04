@@ -179,6 +179,7 @@
 }
 
 .genre-option:hover {
+  color: var(--text);
   background: var(--hover);
 }
 
@@ -235,7 +236,7 @@
   cursor: pointer;
 }
 
-.content-warning-option:hover {
+.content-warning-option:is(:hover, :focus-within) {
   color: var(--text);
 }
 
