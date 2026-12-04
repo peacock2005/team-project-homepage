@@ -2,6 +2,8 @@ import { showMovieDetails } from "./movieDetails.js";
 import { createMoviePoster } from "./moviePoster.js";
 
 const initialView = document.documentElement.dataset.view;
+const currentNavigation = initialView === "group" ? "group" : "home";
+document.querySelector(`.site-nav [data-nav="${currentNavigation}"]`)?.setAttribute("aria-current", "page");
 const inSearch = initialView === "home" || initialView === "search";
 const filterForm = document.querySelector("#filters-form");
 if (inSearch) {

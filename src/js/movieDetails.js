@@ -18,12 +18,14 @@ function formatRuntime(minutes) {
 // loadDetails(signal) fetches the full TMDB details, and loadTriggers(signal)
 // fetches the DoesTheDogDie content warnings. Both are optional.
 export function showMovieDetails(movie, loadDetails, loadTriggers) {
+    const returnFocus = document.activeElement;
     const movieTitle = movie.title || "Untitled movie";
     const dialog = element("dialog", "movie-dialog");
     dialog.setAttribute("aria-labelledby", "movie-dialog-title");
 
     const closeButton = element("button", "movie-dialog_close", "×");
     closeButton.type = "button";
+    closeButton.autofocus = true;
     closeButton.setAttribute("aria-label", "Close movie details");
 
     // Top part: poster on the left, information on the right.
@@ -59,7 +61,7 @@ export function showMovieDetails(movie, loadDetails, loadTriggers) {
     guideGrid.setAttribute("role", "list");
     const guideNote = element("p", "movie-dialog_note",
         "What feels sensitive varies from person to person. Reports come from the community and may be incomplete.");
-    guide.append(guideHeader, guideStatus, guideGrid, guideNote);
+    guide.append(guideHeader, guideStatus, guideNote);
 
     function displayDetails(details) {
         const year = details.release_date?.slice(0, 4);
@@ -133,6 +135,7 @@ export function showMovieDetails(movie, loadDetails, loadTriggers) {
             list.append(card);
         };
         for (const trigger of confirmed) addCard(guideGrid, trigger, "Yes", "reported");
+        if (confirmed.length) guideNote.before(guideGrid);
 
         if (disputed.length) {
             const more = element("details", "movie-dialog_disputed");
@@ -141,7 +144,7 @@ export function showMovieDetails(movie, loadDetails, loadTriggers) {
             list.setAttribute("role", "list");
             for (const trigger of disputed) addCard(list, trigger, "Disputed", "disputed");
             more.append(list);
-            guideGrid.after(more);
+            guideNote.before(more);
         }
 
         const source = element("a", "movie-dialog_source", "Powered by DoesTheDogDie.com");
@@ -164,6 +167,7 @@ export function showMovieDetails(movie, loadDetails, loadTriggers) {
     dialog.addEventListener("close", () => {
         request.abort();
         dialog.remove();
+        if (returnFocus?.isConnected) returnFocus.focus();
     });
     dialog.showModal();
 
