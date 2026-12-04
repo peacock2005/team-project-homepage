@@ -148,7 +148,7 @@ export function showMovieDetails(movie, loadDetails, loadTriggers) {
         }
 
         const source = element("a", "movie-dialog_source", "Powered by DoesTheDogDie.com");
-        source.href = data.source?.url || "https://www.doesthedogdie.com";
+        source.href = "https://www.doesthedogdie.com";
         source.target = "_blank";
         source.rel = "noopener";
         guideNote.after(source);
