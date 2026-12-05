@@ -18,7 +18,6 @@
   color: var(--text-muted);
 }
 
-/* Same layout and spacing for "Create room" and "Join by code". */
 .online-groups_row:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
