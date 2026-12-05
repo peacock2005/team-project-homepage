@@ -482,20 +482,22 @@
               Create a room and share its invite link. Join by code if you only
               have the code.
             </p>
-            <label for="group-size">Participants (including you)</label>
-            <input
-              id="group-size"
-              type="number"
-              min="2"
-              max="30"
-              value="2"
-              step="1"
-              required
-            />
-            <button type="button" class="search-bar_button" data-create-room>
-              Create room
-            </button>
-            <form>
+            <div class="online-groups_row">
+              <label for="group-size">Participants (including you)</label>
+              <input
+                id="group-size"
+                type="number"
+                min="2"
+                max="30"
+                value="2"
+                step="1"
+                required
+              />
+              <button type="button" class="search-bar_button" data-create-room>
+                Create room
+              </button>
+            </div>
+            <form class="online-groups_row">
               <label for="online-room-code">Room code</label>
               <input
                 id="online-room-code"
@@ -505,6 +507,7 @@
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
+                placeholder="e.g. NTZMPHVR"
               />
               <button type="submit" class="search-bar_button">
                 Join by code
