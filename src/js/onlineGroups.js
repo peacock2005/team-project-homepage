@@ -145,7 +145,9 @@ export function setupOnlineGroups(section) {
         resultRequest = request;
         resultPanel.hidden = false;
         refreshButton.disabled = true;
-        resultStatus.textContent = "Checking submissions and searching for group recommendations…";
+        if (!automatic) {
+            resultStatus.textContent = "Checking submissions and searching for group recommendations…";
+        }
         try {
             const { loadRoomResult } = await import("./groupRooms.js");
             const result = await loadRoomResult(code, request.signal);
@@ -158,7 +160,8 @@ export function setupOnlineGroups(section) {
                 return;
             }
             if (result.state === "waiting") {
-                resultStatus.textContent = `${result.submittedCount}/${result.expectedCount} submitted. Results appear when everyone finishes.`;
+                const message = `${result.submittedCount}/${result.expectedCount} submitted. Results appear when everyone finishes.`;
+                if (resultStatus.textContent !== message) resultStatus.textContent = message;
                 resultTimer = setTimeout(() => void refreshResults(code, true), resultDelay);
                 resultDelay = Math.min(resultDelay * 2, 30000);
                 return;

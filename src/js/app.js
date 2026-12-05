@@ -2,6 +2,8 @@ import { showMovieDetails } from "./movieDetails.js";
 import { createMoviePoster } from "./moviePoster.js";
 
 const initialView = document.documentElement.dataset.view;
+const currentNavigation = initialView === "group" ? "group" : "home";
+document.querySelector(`.site-nav [data-nav="${currentNavigation}"]`)?.setAttribute("aria-current", "page");
 const inSearch = initialView === "home" || initialView === "search";
 const filterForm = document.querySelector("#filters-form");
 if (inSearch) {
@@ -72,6 +74,7 @@ async function startApp() {
     }
 
     async function loadPage(search, page) {
+        const restorePaginationFocus = page > 1 && document.activeElement === more;
         more.disabled = true;
         pageStatus.textContent = page > 1 ? "Loading more movies…" : "";
         try {
@@ -96,10 +99,19 @@ async function startApp() {
             }
             pageStatus.textContent = page > 1 && !newMovies.length && search.seen.size
                 ? "No additional matches on this page." : "";
+            if (more.hidden && restorePaginationFocus
+                && (document.activeElement === more || document.activeElement === document.body)) {
+                const nextMovie = newMovies.length
+                    ? movieGrid.children[movieGrid.childElementCount - newMovies.length].querySelector("button")
+                    : null;
+                (nextMovie ?? pageStatus).focus();
+            }
         } catch {
             if (activeSearch !== search) return;
-            if (page === 1) movieGrid.textContent = "Could not load movies. Please try again.";
-            else pageStatus.textContent = "Could not load more movies. Try again.";
+            if (page === 1) movieGrid.replaceChildren();
+            pageStatus.textContent = page === 1
+                ? "Could not load movies. Please try again."
+                : "Could not load more movies. Try again.";
         } finally {
             if (activeSearch === search) more.disabled = false;
         }

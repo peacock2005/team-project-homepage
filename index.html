@@ -22,10 +22,15 @@
     />
     <link rel="stylesheet" href="src/css/variables.css" />
     <link rel="stylesheet" href="src/css/style.css" />
+    <link rel="stylesheet" href="src/css/navigation.css" />
+    <link rel="stylesheet" href="src/css/movies.css" />
+    <link rel="stylesheet" href="src/css/movie-details.css" />
+    <link rel="stylesheet" href="src/css/groups.css" />
     <link rel="stylesheet" href="src/css/filters.css" />
   </head>
 
   <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="app">
       <!-- Sidebar with filters -->
       <aside
@@ -112,6 +117,7 @@
                 >Search triggers <input type="search" data-solo-trigger-search
               /></label>
               <div class="content-warning-options"></div>
+              <p class="api-credit"><a href="https://www.doesthedogdie.com">Powered by DoesTheDogDie.com</a></p>
             </fieldset>
           </form>
 
@@ -175,7 +181,7 @@
           </nav>
         </header>
 
-        <main>
+        <main id="main-content" tabindex="-1">
           <details class="group-survey">
             <summary>Group trigger survey</summary>
             <p>
@@ -450,7 +456,7 @@
           </p>
           <div id="movie-grid"></div>
           <div class="search-pagination">
-            <p id="search-page-status" role="status"></p>
+            <p id="search-page-status" role="status" tabindex="-1"></p>
             <button
               id="search-load-more"
               class="search-bar_button"
@@ -531,6 +537,7 @@
                     class="content-warning-options"
                     data-trigger-options
                   ></div>
+                  <p class="api-credit"><a href="https://www.doesthedogdie.com">Powered by DoesTheDogDie.com</a></p>
                 </fieldset>
                 <button type="submit" class="search-bar_button">
                   Done choosing
@@ -571,6 +578,15 @@
             </section>
           </details>
         </main>
+        <footer class="site-footer">
+          <h2>Credits</h2>
+          <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+          <p>
+            <a href="https://www.themoviedb.org/">
+              <img src="src/tmdb-logo.svg" alt="The Movie Database (TMDB)" width="120" height="16" />
+            </a>
+          </p>
+        </footer>
       </div>
     </div>
 
