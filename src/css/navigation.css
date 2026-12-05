@@ -1,12 +1,27 @@
 /* Header: logo on the left, main navigation on the right, the same on every page. */
 .site-header {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
   padding: 0 0 1rem;
-  border-block-end: 1px solid var(--border);
+}
+
+.site-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: calc(-1 * clamp(1rem, 3vw, 2rem)) 0;
+  inset-inline: calc(50% - 50vw);
+  background: linear-gradient(to bottom, rgb(123 92 255 / 0.5), rgb(123 92 255 / 0));
+  pointer-events: none;
+}
+
+html {
+  overflow-x: clip;
 }
 
 .site-header h1 {
@@ -25,7 +40,6 @@
 /* Extra .site-header so this wins over Bootstrap's .navbar-expand-md .navbar-nav .nav-link. */
 .site-header .site-nav .nav-link {
   padding: 0.25rem 0;
-  border-block-end: 2px solid transparent;
   color: var(--text-muted);
   font-weight: 600;
 }
@@ -66,7 +80,6 @@ html:is([data-view="home"], [data-view="search"]) .site-nav [data-nav="home"],
 html[data-view="group"] .site-nav [data-nav="group"],
 html:is([data-view="home"], [data-view="search"]) .site-nav [data-nav="home"]:hover,
 html[data-view="group"] .site-nav [data-nav="group"]:hover {
-  border-block-end-color: var(--accent);
   color: var(--accent);
 }
 
