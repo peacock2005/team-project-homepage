@@ -1,3 +1,5 @@
+import { getMovieTriggers, loadMovieDetails } from "./api.js";
+import { showMovieDetails } from "./movieDetails.js";
 import { createMoviePoster } from "./moviePoster.js";
 
 const form = document.querySelector("#filters-form");
@@ -130,12 +132,25 @@ form.addEventListener("submit", async event => {
         sources.hidden = false;
         for (const movie of movies) {
             const item = document.createElement("li");
-            item.append(createMoviePoster(movie.posterPath));
-            const title = document.createElement("h3");
+            const title = document.createElement("span");
+            title.className = "group-recommendation_title";
             title.textContent = movie.title;
-            const genres = document.createElement("p");
+            const genres = document.createElement("span");
+            genres.className = "group-recommendation_genres";
             genres.textContent = movie.genres.join(" · ");
-            item.append(title, genres);
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "group-recommendation_movie";
+            button.setAttribute("aria-label", movie.title);
+            button.append(createMoviePoster(movie.posterPath), title, genres);
+            button.addEventListener("click", () => showMovieDetails(
+                { title: movie.title, poster_path: movie.posterPath },
+                signal => loadMovieDetails(movie.id, signal),
+                signal => getMovieTriggers(movie.id, signal),
+            ));
+            const movieHeading = document.createElement("h3");
+            movieHeading.append(button);
+            item.append(movieHeading);
             results.append(item);
         }
     } catch {
