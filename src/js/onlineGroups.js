@@ -119,6 +119,7 @@ export function setupOnlineGroups(section) {
     let resultDelay = 5000;
     let temporaryFailures = 0;
     const resultPanel = room.querySelector(".online-groups_results");
+    const resultHeading = resultPanel.querySelector("#group-results-title");
     const resultStatus = resultPanel.querySelector("[role=status]");
     const resultList = resultPanel.querySelector("ul");
     const refreshButton = resultPanel.querySelector("[data-refresh-results]");
@@ -131,7 +132,7 @@ export function setupOnlineGroups(section) {
         resultList.replaceChildren();
         resultSources.hidden = true;
         refreshButton.hidden = false;
-        refreshButton.disabled = false;
+        refreshButton.removeAttribute("aria-disabled");
     }
 
     async function refreshResults(code, automatic = false) {
@@ -144,7 +145,7 @@ export function setupOnlineGroups(section) {
         const request = new AbortController();
         resultRequest = request;
         resultPanel.hidden = false;
-        refreshButton.disabled = true;
+        refreshButton.setAttribute("aria-disabled", "true");
         if (!automatic) {
             resultStatus.textContent = "Checking submissions and searching for group recommendations…";
         }
@@ -156,6 +157,7 @@ export function setupOnlineGroups(section) {
 
             if (result.state === "legacy") {
                 resultStatus.textContent = "Create a new room to use group recommendations.";
+                if (document.activeElement === refreshButton) resultHeading.focus();
                 refreshButton.hidden = true;
                 return;
             }
@@ -196,6 +198,9 @@ export function setupOnlineGroups(section) {
                 ? `${result.movies.length} matching ${sample}${result.movies.length === 1 ? "movie" : "movies"}.`
                 : `No ${sample}movies match the group’s choices.`;
             resultSources.hidden = result.catalog !== "live";
+            if (document.activeElement === refreshButton || preferences.contains(document.activeElement)) {
+                resultHeading.focus();
+            }
             refreshButton.hidden = true;
             preferences.hidden = true;
         } catch (error) {
@@ -212,11 +217,13 @@ export function setupOnlineGroups(section) {
                 }
             }
         } finally {
-            if (!request.signal.aborted) refreshButton.disabled = false;
+            if (!request.signal.aborted) refreshButton.removeAttribute("aria-disabled");
         }
     }
 
-    refreshButton.addEventListener("click", () => void refreshResults(activeRoom));
+    refreshButton.addEventListener("click", () => {
+        if (!refreshButton.hasAttribute("aria-disabled")) void refreshResults(activeRoom);
+    });
 
     function showCompleted(completed) {
         for (const group of choiceGroups) group.hidden = completed;
