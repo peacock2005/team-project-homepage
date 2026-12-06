@@ -148,7 +148,9 @@ form.addEventListener("submit", async event => {
                 signal => loadMovieDetails(movie.id, signal),
                 signal => getMovieTriggers(movie.id, signal),
             ));
-            item.append(button);
+            const movieHeading = document.createElement("h3");
+            movieHeading.append(button);
+            item.append(movieHeading);
             results.append(item);
         }
     } catch {

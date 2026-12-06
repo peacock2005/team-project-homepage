@@ -20,6 +20,12 @@
   pointer-events: none;
 }
 
+@media (min-width: 768px) {
+  html[data-view="solo"] .site-header::before {
+    translate: calc(var(--sidebar-width) / -2);
+  }
+}
+
 html {
   overflow-x: clip;
 }
@@ -73,6 +79,11 @@ html {
   .site-nav .nav-item {
     align-self: flex-start;
   }
+}
+
+.site-header .site-nav [aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 /* Highlight the page the user is on. */

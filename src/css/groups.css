@@ -41,6 +41,10 @@
   flex: 0 1 12rem;
 }
 
+.online-groups_row .search-bar_button {
+  min-block-size: calc(2.5rem + 2px);
+}
+
 .online-groups_room {
   padding-block-start: 0.75rem;
   border-block-start: 1px solid var(--border);
