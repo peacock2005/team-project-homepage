@@ -524,8 +524,10 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         self.send_json(200, result, no_store=True)
 
 if __name__ == "__main__":
-    server = HTTPServer(("127.0.0.1", 8000), FramecheckHandler)
-    print("Framecheck is running at http://127.0.0.1:8000")
+    host = os.getenv("HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "8000"))
+    server = HTTPServer((host, port), FramecheckHandler)
+    print(f"Framecheck is running at http://{host}:{port}")
     print("Press Ctrl+C to stop the server.")
 
     try:
