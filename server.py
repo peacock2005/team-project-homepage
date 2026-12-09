@@ -194,7 +194,7 @@ def load_group_options():
     if not isinstance(genres, dict) or not isinstance(genres.get("genres"), list):
         raise ValueError("Unexpected TMDB genre list")
 
-      print("Group options: TMDB genres loaded", flush=True)
+    print("Group options: TMDB genres loaded", flush=True)
 
     print("Group options: loading DDD topics", flush=True)
     topics = get_ddd_json("topics", ddd_key)
