@@ -194,8 +194,15 @@ def load_group_options():
     if not isinstance(genres, dict) or not isinstance(genres.get("genres"), list):
         raise ValueError("Unexpected TMDB genre list")
 
+      print("Group options: TMDB genres loaded", flush=True)
+
+    print("Group options: loading DDD topics", flush=True)
     topics = get_ddd_json("topics", ddd_key)
+
+    print("Group options: loading DDD categories", flush=True)
     categories = get_ddd_json("topiccategories", ddd_key)
+
+    print("Group options: DDD data loaded", flush=True)
     if not isinstance(topics, list) or not isinstance(categories, list):
         raise ValueError("Unexpected DDD topic list")
 
@@ -350,7 +357,12 @@ class FramecheckHandler(BaseHTTPRequestHandler):
         except GroupResultError as error:
             self.send_json(error.status, {"error": str(error)}, no_store=True)
             return
-        except (URLError, TimeoutError, ValueError):
+        except (URLError, TimeoutError, ValueError) as error:
+            self.log_error(
+                "Group options failed: %s, HTTP status: %s",
+                type(error).__name__,
+                getattr(error, "code", "N/A")
+            )
             self.send_json(502, {"error": "Could not retrieve group options."}, no_store=True)
             return
         self.send_json(200, result)
