@@ -1,0 +1,155 @@
+/* Base */
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 1100;
+  padding: 0.5rem 0.75rem;
+  background: var(--input-background);
+  color: var(--input-text);
+  transform: translateY(calc(-100% - 1rem));
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(a, button, input, select, summary, main):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+} /*box-sizing */
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+/* Bootstrap's reboot removes the top margin of paragraphs and the browser style
+   of search fields. Put back what the app relied on. */
+main p {
+  margin-block-start: 1em;
+}
+
+/* Bootstrap floats legends and makes them large. */
+legend {
+  float: none;
+  font-size: inherit;
+}
+
+input[type="search"]:not(.search-bar_input) {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--input-background);
+  color: var(--input-text);
+  font: inherit;
+}
+
+/* Fluid media */
+img,
+video {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Layout */
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  min-height: 100vh;
+  width: 100%;
+  max-width: var(--container-max-width);
+  margin: 0 auto;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1rem;
+  border-right: 1px solid var(--border);
+}
+
+.page {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+main {
+  margin-top: clamp(1rem, 3vw, 1.5rem);
+}
+
+/* Mobile layout */
+@media (max-width: 767px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html:not([data-view="solo"]) .app {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--container-max-width);
+  margin-inline: auto;
+}
+
+html:is([data-view="home"], [data-view="search"])
+  :is(.search-row, .buttons-row) {
+  inline-size: min(100%, 42rem);
+  margin-inline: auto;
+}
+
+/* Same space above the search bar on the home page and on search results,
+   so the search bar stays in the same place. */
+html:is([data-view="home"], [data-view="search"]) main {
+  margin-top: clamp(2rem, 8vh, 4rem);
+}
+
+html:is([data-view="home"], [data-view="search"]) .search-row_count {
+  margin: 1.5rem 0 0;
+}
+
+html[data-view="group"] :is(.sidebar, #solo-recommendations),
+html:not([data-view="solo"]) .active-filters,
+html:is([data-view="solo"], [data-view="group"]) .search-row_filters,
+html:not([data-view="group"]) :is(#group-recommendations, .group-survey),
+html:not([data-view="home"], [data-view="search"])
+  :is(.search-row_count, #movie-grid, .search-pagination),
+html[data-view="home"]:has(#solo-recommendations:not([hidden]))
+  :is(.search-row_count, #movie-grid, .search-pagination),
+html:is([data-view="solo"], [data-view="group"]) .search-row {
+  display: none;
+}
+
+.site-footer {
+  margin-block-start: 2rem;
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.site-footer h2 {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+:is(.site-footer, .api-credit) a {
+  color: var(--accent);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+:is(.site-footer, .api-credit) a:hover {
+  text-decoration-thickness: 2px;
+}
